@@ -23,7 +23,7 @@ Requires Node 22.18 or newer (the tests run TypeScript directly).
 ```sh
 npm install
 npm run dev      # http://localhost:5173
-npm test         # profile parsing tests
+npm test         # profile parsing and scoring tests
 npm run build    # static site in dist/
 ```
 
@@ -38,14 +38,20 @@ Azeron exports (`azeron-profile-v1`) list bindings per input `id` but no positio
 - Type `1` inputs are keys. The key is in `keyValues[0]`, or in `metaValues[0]` for a lone modifier such as Shift or Ctrl.
 - Type `2` is the keyboard joystick. Its four directions become four targets.
 - Other types (mouse, macros, layers, input 24) are skipped: the browser can't see them.
+- Only Keyzen profiles load (`metaData.device` 9). Other Azeron devices number their inputs differently and would need their own slot table.
 
 The browser receives keys, not buttons. If two buttons send the same key the game warns, because it can't tell them apart.
 
 ## Files
 
 - `src/profile.ts`: profile parsing, slot table, duplicate detection
-- `src/App.tsx`: game, UI and settings
-- `src/profile.test.ts`: tests against the sample profiles
+- `src/game.ts`: timing, scoring and ring colour rules
+- `src/App.tsx`: game loop, UI and settings
+- `src/profile.test.ts`, `src/game.test.ts`: tests
+
+## AI disclaimer
+
+Most of this code was written with an AI coding assistant ([Claude Code](https://claude.com/claude-code)), directed and tested by the maintainer on real hardware. Expect rough edges, and please open an issue if something behaves wrong.
 
 ## License
 

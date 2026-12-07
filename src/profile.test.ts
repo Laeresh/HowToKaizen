@@ -25,8 +25,10 @@ test('duplicateCodes finds keys bound to more than one button', () => {
   assert.deepEqual(dups.get('KeyZ')!.map(l => l.key), ['1', '3'])
 })
 
-test('rejects non-profile JSON', () => {
+test('rejects non-profile JSON, broken inputs and other devices', () => {
   assert.throws(() => parseProfileFile('{"foo":1}'))
+  assert.throws(() => parseProfileFile('{"profiles":[{"name":"x","metaData":{"device":9},"inputs":[null]}]}'))
+  assert.throws(() => parseProfileFile('{"profiles":[{"name":"Cyborg","metaData":{"device":3},"inputs":[]}]}'), /another Azeron device/)
 })
 
 test('all-buttons profile puts every key where the Azeron software shows it', () => {

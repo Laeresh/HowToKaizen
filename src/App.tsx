@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { duplicateCodes, lanesFor, parseProfileFile, type RawProfile } from './profile.ts'
+import { judgePress, ringHue, zoneOf, type Judgement, type Note } from './game.ts'
 
 const MIN_APPROACH = 1.2 // seconds a ring is visible before its beat, at fast tempos
-const PERFECT = 0.05 // seconds either side of the beat; the hit window setting can't go below this
 
 // Switched-off buttons are kept in this browser's localStorage only; nothing is sent anywhere.
 const storageKey = (p: RawProfile) => `howtokaizen:disabled:${p.id ?? p.name}`
@@ -14,8 +14,6 @@ function saveDisabled(p: RawProfile, keys: Set<string>) {
   try { localStorage.setItem(storageKey(p), JSON.stringify([...keys])) } catch { /* storage blocked: choice lasts this session only */ }
 }
 
-type Judgement = 'perfect' | 'good' | 'miss'
-type Note = { lane: number; t: number; result?: Judgement }
 type Run = { ctx: AudioContext; approach: number; window: number; notes: Note[]; combo: number; best: number; counts: Record<Judgement, number>; flash?: { lane: number; result: Judgement; text: string; until: number } }
 
 export default function App() {
@@ -36,7 +34,7 @@ export default function App() {
 
   const profile = profiles[profileIdx]
   useEffect(() => setDisabled(loadDisabled(profile)), [profile])
-  const lanes = useMemo(() => (profiles[profileIdx] ? lanesFor(profiles[profileIdx]) : []), [profiles, profileIdx])
+  const lanes = useMemo(() => (profile ? lanesFor(profile) : []), [profile])
   const active = useMemo(() => lanes.filter(l => !disabled.has(l.key)), [lanes, disabled])
   const dups = useMemo(() => duplicateCodes(active), [active])
   const r = run.current
@@ -68,6 +66,7 @@ export default function App() {
     const pool = lanes.flatMap((l, i) => (disabled.has(l.key) ? [] : [i]))
     const ctx = new AudioContext()
     const t0 = ctx.currentTime + 2
+    const latency = ctx.outputLatency || ctx.baseLatency || 0 // speakers play this much after the clock: click early so it is heard on the beat
     const notes: Note[] = []
     for (let i = 0, prev = -1; i < length; i++) {
       let pick = Math.floor(Math.random() * pool.length)
@@ -75,7 +74,7 @@ export default function App() {
       const lane = pool[pick]
       notes.push({ lane, t: t0 + (i * 60) / bpm })
       prev = lane
-      beep(ctx, notes[i].t, i % 4 === 0 ? 1320 : 880)
+      beep(ctx, notes[i].t - latency, i % 4 === 0 ? 1320 : 880)
     }
     // at slow tempos the next ring appears as the previous beat lands, so one is always on screen
     run.current = { ctx, approach: Math.max(MIN_APPROACH, 60 / bpm), window: windowMs / 1000, notes, combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
@@ -89,17 +88,23 @@ export default function App() {
     r.flash = { lane: note.lane, result, text, until: now + 0.5 }
   }
 
-  // game loop: advance the clock and mark notes that slipped past the window
+  // game loop: advance the clock and mark notes that slipped past the window; redraws only while a run is on screen
   useEffect(() => {
     let id = 0
     const tick = () => {
       const r = run.current
-      if (r) for (const n of r.notes) if (!n.result && r.ctx.currentTime > n.t + r.window) judge(r, n, 'miss', r.ctx.currentTime)
-      setFrame(f => f + 1)
+      if (r) {
+        const t = r.ctx.currentTime
+        for (const n of r.notes) if (!n.result && t > n.t + r.window) judge(r, n, 'miss', t)
+        if (t < (r.notes.at(-1)?.t ?? 0) + r.window + 0.6) setFrame(f => f + 1) // + time for the last flash to fade
+      }
       id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(id)
+    // browsers won't let a page block Ctrl+W, so ask before the tab closes mid-run
+    const guard = (e: BeforeUnloadEvent) => { if (run.current?.notes.some(n => !n.result)) e.preventDefault() }
+    window.addEventListener('beforeunload', guard)
+    return () => { cancelAnimationFrame(id); window.removeEventListener('beforeunload', guard) }
   }, [])
 
   useEffect(() => {
@@ -111,12 +116,8 @@ export default function App() {
       const r = run.current
       if (e.repeat || !r) return
       const t = r.ctx.currentTime
-      const open = r.notes.filter(n => !n.result && Math.abs(n.t - t) <= r.window)
-      const hit = open.find(n => lanes[n.lane].code === e.code)
-      if (hit) {
-        const result = zoneOf(hit.t - t, r.window) as Judgement
-        judge(r, hit, result, t, result === 'perfect' ? 'perfect' : hit.t > t ? 'early' : 'late')
-      } else if (open.length) judge(r, open[0], 'miss', t, 'wrong key') // wrong button while a note was due
+      const press = judgePress(r.notes, lanes.map(l => l.code), e.code, t, r.window)
+      if (press) judge(r, press.note, press.result, t, press.text)
     }
     const up = (e: KeyboardEvent) => setPressed(p => { const n = new Set(p); n.delete(e.code); return n })
     const clear = () => setPressed(new Set())
@@ -142,7 +143,7 @@ export default function App() {
             {profiles.map((p, i) => <option key={i} value={i}>{p.name}</option>)}
           </select>
         )}
-        {profiles.length > 0 && <span className="muted">{profiles[profileIdx]?.name} · {active.length} of {lanes.length} buttons in play</span>}
+        {profiles.length > 0 && <span className="muted">{profile?.name} · {active.length} of {lanes.length} buttons in play</span>}
         {error && <span className="error">{error}</span>}
         <button className="help-btn" onClick={() => help.current?.showModal()} aria-label="Help">?</button>
       </header>
@@ -190,7 +191,7 @@ export default function App() {
         <label>BPM <input type="range" min={20} max={180} value={bpm} onChange={e => setBpm(+e.target.value)} /> {bpm}</label>
         <label>Hit window <input type="range" min={50} max={400} step={10} value={windowMs} onChange={e => setWindowMs(+e.target.value)} /> ±{windowMs} ms</label>
         <label>Keypad size <input type="range" min={40} max={140} value={U} onChange={e => { setUnit(+e.target.value); try { localStorage.setItem('howtokaizen:size', e.target.value) } catch { /* storage blocked: size lasts this session */ } }} /></label>
-        <label>Notes <input type="number" min={8} max={500} value={length} onChange={e => setLength(+e.target.value)} /></label>
+        <label>Notes <input type="number" min={8} max={500} value={length} onChange={e => setLength(Math.min(500, Math.max(8, +e.target.value || 8)))} /></label>
         <label><input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)} /> Show key labels</label>
         <button onClick={() => { stop(); setEditing(e => !e) }} disabled={!lanes.length} aria-pressed={editing}>{editing ? 'Done editing' : 'Edit buttons'}</button>
         <button onClick={start} disabled={!active.length}>{r ? 'Restart' : 'Start'}</button>
@@ -227,20 +228,6 @@ export default function App() {
       </div>
     </main>
   )
-}
-
-// What a press right now would score, for a note dt seconds away: colours the ring and its button.
-function zoneOf(dt: number, window: number) {
-  return Math.abs(dt) <= PERFECT ? 'perfect' : Math.abs(dt) <= window ? 'good' : 'early'
-}
-
-// Ring hue glides cyan (far) → yellow (window opens) → green (beat), then back to yellow → red as it runs late.
-function ringHue(dt: number, window: number, approach: number) {
-  const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t))
-  if (dt > window) return lerp(55, 185, (dt - window) / Math.max(approach - window, 0.001))
-  if (dt > PERFECT) return lerp(130, 55, (dt - PERFECT) / (window - PERFECT || 1))
-  if (dt >= -PERFECT) return 130
-  return lerp(55, 0, (-dt - PERFECT) / (window - PERFECT || 1))
 }
 
 function beep(ctx: AudioContext, at: number, freq: number) {

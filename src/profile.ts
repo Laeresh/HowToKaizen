@@ -25,8 +25,11 @@ type RawInput = {
   metaValues: string[]
   analogSettings?: { analogKeys?: { left?: Record<string, (string | number)[]> } }
 }
-export type RawProfile = { id?: string; name: string; inputs: RawInput[] }
-export type ProfileFile = { profiles: RawProfile[] }
+export type RawProfile = { id?: string; name: string; metaData?: { device?: number }; inputs: RawInput[] }
+type ProfileFile = { profiles: RawProfile[] }
+
+// shortcut: device 9 is the Keyzen per both sample exports; other Azeron devices use other ids and need their own slot table.
+const KEYZEN_DEVICE = 9
 
 export function label(code: string) {
   const named: Record<string, string> = { Escape: 'Esc', Space: 'Space', ControlLeft: 'Ctrl', ControlRight: 'RCtrl', ShiftRight: 'RShift', AltRight: 'RAlt' }
@@ -42,8 +45,10 @@ export function duplicateCodes(lanes: Lane[]) {
 
 export function parseProfileFile(text: string): RawProfile[] {
   const data = JSON.parse(text) as ProfileFile
-  if (!Array.isArray(data?.profiles) || !data.profiles.every(p => Array.isArray(p?.inputs)))
+  if (!Array.isArray(data?.profiles) || !data.profiles.every(p => Array.isArray(p?.inputs) && p.inputs.every(i => i && typeof i === 'object')))
     throw new Error('Not an Azeron profile export (expected { profiles: [{ inputs: [...] }] })')
+  const other = data.profiles.find(p => p.metaData?.device !== KEYZEN_DEVICE)
+  if (other) throw new Error(`"${other.name}" is for another Azeron device (device ${other.metaData?.device ?? 'unknown'}); only the Keyzen is supported.`)
   return data.profiles
 }
 
