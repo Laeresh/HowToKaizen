@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { duplicateCodes, lanesFor, parseProfileFile, type RawProfile } from './profile.ts'
+import { Effects, THEMES, type Theme } from './Effects.tsx'
+import './themes.css'
 import { judgePress, missesByLane, ringHue, zoneOf, type Judgement, type Note } from './game.ts'
 
 const MIN_APPROACH = 1.2 // seconds a ring is visible before its beat, at fast tempos
@@ -40,6 +42,8 @@ export default function App() {
   const [U, setUnit] = useStored('size', 72) // px per grid unit
   const [showLabels, setShowLabels] = useStored('labels', true)
   const [muted, setMuted] = useStored('muted', false)
+  const [storedTheme, setTheme] = useStored<string>('theme', 'classic')
+  const theme = (storedTheme in THEMES ? storedTheme : 'classic') as Theme
   const [pressed, setPressed] = useState<Set<string>>(new Set())
   const [disabled, setDisabled] = useState<Set<string>>(new Set()) // lane keys switched off in edit mode
   const [editing, setEditing] = useState(false)
@@ -108,6 +112,7 @@ export default function App() {
 
   function judge(r: Run, note: Note, result: Judgement, now: number, text: string = result) {
     note.result = result
+    note.hitAt = now
     r.counts[result]++
     r.combo = result === 'miss' ? 0 : r.combo + 1
     r.best = Math.max(r.best, r.combo)
@@ -160,7 +165,7 @@ export default function App() {
   const accuracy = total ? Math.round(((r!.counts.perfect + r!.counts.good * 0.5) / total) * 100) : 100
 
   return (
-    <main>
+    <main className={`theme-${theme}`}>
       <header>
         <h1>HowToKaizen</h1>
         <label>Profile file <input type="file" accept=".json,application/json" onChange={e => e.target.files?.[0] && loadFile(e.target.files[0])} /></label>
@@ -189,6 +194,7 @@ export default function App() {
           After each hit the button shows <b>PERFECT</b>, <b>EARLY</b>, <b>LATE</b>, <b>WRONG KEY</b> or <b>MISS</b>.</p>
         <h3>Settings</h3>
         <ul>
+          <li><b>Theme</b>: how the game looks. Every theme shows the same timing meter.</li>
           <li><b>BPM</b>: notes per minute.</li>
           <li><b>Hit window</b>: how far from the beat a press still counts. Perfect is always within 50 ms.</li>
           <li><b>Keypad size</b>: how big the keypad is drawn.</li>
@@ -196,6 +202,10 @@ export default function App() {
           <li><b>Show key labels</b>: switch off to practise by feel. A label still shows while you hold its key.</li>
           <li><b>Edit buttons</b>: click buttons to take them out of play, for example to learn a few at a time.</li>
         </ul>
+        <h3>Timing meter</h3>
+        <p>The bar under the keypad shows your last 25 hits. Ticks left of the centre line were early, right of it late. Aim for the green middle.</p>
+        <h3>Miss heatmap</h3>
+        <p>After a run each button is coloured by how often you missed it: green for no misses, through yellow, to red for your most-missed button. The number on it is misses / notes. It stays until the next Start.</p>
         <h3>Scores</h3>
         <p><b>Hit rate</b>: share of notes you hit at all. <b>Accuracy</b>: Perfect counts 1, Good counts ½, Miss counts 0.</p>
         <h3>Good to know</h3>
@@ -217,6 +227,9 @@ export default function App() {
       )}
 
       <div className="controls">
+        <label>Theme <select value={theme} onChange={e => setTheme(e.target.value)}>
+          {Object.entries(THEMES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        </select></label>
         <label>BPM <input type="range" min={20} max={180} value={bpm} onChange={e => setBpm(+e.target.value)} /> {bpm}</label>
         <label>Hit window <input type="range" min={50} max={400} step={10} value={windowMs} onChange={e => setWindowMs(+e.target.value)} /> ±{windowMs} ms</label>
         <label>Keypad size <input type="range" min={40} max={140} value={U} onChange={e => setUnit(+e.target.value)} /></label>
@@ -229,11 +242,17 @@ export default function App() {
 
       <div className="stats">
         {editing ? 'Edit mode: click a button to switch it on or off. Switched-off buttons never get notes.'
-          : r ? <>Combo {r.combo} · Best {r.best} · Perfect {r.counts.perfect} · Good {r.counts.good} · Miss {r.counts.miss} · Hit rate {hitRate}% · Accuracy {accuracy}%{done && ' — finished! Green: no misses, red: the most-missed button. The number is misses / notes.'}</>
+          : r ? <>
+              <dl className="results">
+                {([['Combo', r.combo], ['Best', r.best], ['Perfect', r.counts.perfect], ['Good', r.counts.good], ['Miss', r.counts.miss], ['Hit rate', `${hitRate}%`], ['Accuracy', `${accuracy}%`]] as const)
+                  .map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+              </dl>
+              {done && <span className="finished">finished!</span>}
+            </>
           : lanes.length ? 'Press Start, then hit each button as its ring closes in. Click sounds mark the beat.' : ''}
       </div>
 
-      <div className="board" style={{ width, height, fontSize: U * 0.18 }}>
+      <div className={`board ${r?.flash?.result === 'miss' && now < r.flash.until ? 'hit-miss' : ''}`} style={{ width, height, fontSize: U * 0.18 }}>
         {lanes.map((l, i) => {
           const flash = r?.flash && r.flash.lane === i && now < r.flash.until ? r.flash : undefined
           const off = disabled.has(l.key)
@@ -257,6 +276,7 @@ export default function App() {
           const color = `hsl(${ringHue(n.t - now, r.window, r.approach)} 85% 60%)`
           return <div key={n.t} className={`ring ${zone}`} style={{ left: c.x - s / 2, top: c.y - s / 2, width: s, height: s, opacity: 1 - p * 0.6, borderColor: color, boxShadow: `0 0 ${zone === 'perfect' ? 18 : 10}px ${color}` }} />
         })}
+        {r && <Effects theme={theme} lanes={lanes} U={U} now={now} flash={r.flash} combo={r.combo} notes={r.notes} window={r.window} width={width} />}
       </div>
     </main>
   )

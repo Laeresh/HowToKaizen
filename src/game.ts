@@ -3,7 +3,7 @@
 export const PERFECT = 0.05 // seconds either side of the beat; the hit window setting can't go below this
 
 export type Judgement = 'perfect' | 'good' | 'miss'
-export type Note = { lane: number; t: number; result?: Judgement }
+export type Note = { lane: number; t: number; result?: Judgement; hitAt?: number }
 
 // What a press right now would score, for a note dt seconds away (positive = still ahead).
 export function zoneOf(dt: number, window: number) {

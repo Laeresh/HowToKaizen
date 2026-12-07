@@ -12,11 +12,13 @@ Online (coming soon): https://laeresh.github.io/HowToKaizen/
 2. Open the game and load the `.json` file with **Profile file**.
 3. Press **Start**.
 
+After a run, a heatmap colours each button by its misses: green for none, through yellow, to red for the most-missed button, with misses / notes on each. A timing meter under the keypad shows whether your hits land early or late.
+
 The **?** button in the top right explains the ring colours, settings and scores.
 
 ## Privacy
 
-Everything runs in the browser. The profile file is read locally and never uploaded. Switched-off buttons (per profile) and the settings (BPM, hit window, notes, keypad size, labels, sound) are saved in the browser's `localStorage`. There is no backend, analytics or cookies.
+Everything runs in the browser. The profile file is read locally and never uploaded. Switched-off buttons (per profile) and the settings (theme, BPM, hit window, notes, keypad size, labels, sound) are saved in the browser's `localStorage`. There is no backend, analytics or cookies.
 
 ## Develop
 

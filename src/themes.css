@@ -1,0 +1,129 @@
+/* Themes, selected by main.theme-<key> (classic has no rules: it is index.css). Shared effect layers come first. */
+
+.fx-burst, .fx-ripple, .fx-float { position: absolute; pointer-events: none; z-index: 5; }
+
+/* early/late meter, every theme; colours come from --perfect, --good and --line */
+main { --perfect: #4ade80; --good: #facc15; --line: #9a9ab0; }
+.board { margin-bottom: 90px; } /* room for the meter below the keypad */
+.fx-meter { position: absolute; left: 0; bottom: -64px; height: 18px; border: 1px solid color-mix(in srgb, var(--line) 40%, transparent); border-radius: 3px; background: color-mix(in srgb, var(--good) 8%, transparent); }
+.fx-meter i { position: absolute; top: 0; bottom: 0; }
+.fx-meter .perfect-zone { left: 50%; transform: translateX(-50%); background: color-mix(in srgb, var(--perfect) 25%, transparent); }
+.fx-meter .center { left: 50%; width: 1px; background: var(--line); }
+.fx-meter .tick { width: 2px; top: -6px; bottom: -6px; transform: translateX(-1px); }
+.fx-meter .tick.perfect { background: var(--perfect); box-shadow: 0 0 6px var(--perfect); }
+.fx-meter .tick.good { background: var(--good); }
+.fx-meter span { position: absolute; top: 22px; font-size: 10px; color: var(--line); }
+.fx-meter .early { left: 0; } .fx-meter .late { right: 0; }
+
+/* ───────────── Neon arcade ───────────── */
+main.theme-neon { --perfect: #0f3; --good: #fd0; --line: #ff2bd6; align-items: center; background: radial-gradient(ellipse at 50% 120%, #3b0a5c 0%, #120720 55%, #07040d 100%); position: relative; overflow: hidden; }
+main.theme-neon::before { /* synthwave floor grid scrolling toward the viewer */
+  content: ''; position: absolute; left: -50%; right: -50%; bottom: -10%; height: 60%; z-index: 0; pointer-events: none;
+  background-image: linear-gradient(#ff2bd6aa 2px, transparent 2px), linear-gradient(90deg, #ff2bd6aa 2px, transparent 2px);
+  background-size: 60px 60px; transform: perspective(300px) rotateX(60deg); transform-origin: bottom;
+  animation: grid-scroll 1.2s linear infinite; mask-image: linear-gradient(transparent, #000 70%);
+}
+@keyframes grid-scroll { to { background-position: 0 60px; } }
+main.theme-neon > * { position: relative; z-index: 1; }
+.theme-neon header, .theme-neon .controls { background: #ffffff0d; border: 1px solid #ff2bd655; border-radius: 999px; padding: 8px 18px; backdrop-filter: blur(6px); }
+.theme-neon header { align-self: center; }
+.theme-neon h1 { background: linear-gradient(90deg, #ff2bd6, #7be5e0); -webkit-background-clip: text; color: transparent; text-shadow: none; letter-spacing: 0.08em; }
+.theme-neon .board { margin-top: 100px; margin-bottom: 110px; }
+.theme-neon .btn { background: #120a1f; border: 2px solid #7be5e066; box-shadow: 0 0 8px #7be5e033, inset 0 0 12px #7be5e01a; border-radius: 12px; transition: transform 60ms, box-shadow 120ms; }
+.theme-neon .btn.down { transform: scale(0.9); border-color: #ff2bd6; box-shadow: 0 0 22px #ff2bd6, inset 0 0 18px #ff2bd655; }
+.theme-neon .btn.flash-perfect { animation: neon-pop 380ms ease-out; background: #0f3; color: #021; }
+.theme-neon .btn.flash-good { animation: neon-pop 380ms ease-out; background: #fd0; color: #210; }
+.theme-neon .btn.flash-miss { background: #ff2b4a; }
+@keyframes neon-pop { 0% { transform: scale(1.25); box-shadow: 0 0 40px #fff; } 100% { transform: scale(1); } }
+.theme-neon .ring { border-radius: 14px; border-width: 4px; mix-blend-mode: screen; }
+.theme-neon .board.hit-miss { animation: shake 250ms; }
+@keyframes shake { 25% { transform: translate(-3px, 1px); } 50% { transform: translate(3px, -1px); } 75% { transform: translate(-1px, 0); } }
+.fx-combo {
+  position: absolute; left: 50%; top: -96px; transform: translateX(-50%); text-align: center; pointer-events: none;
+  font: 900 56px/1 system-ui; color: #fff; text-shadow: 0 0 18px #ff2bd6, 0 0 36px #7be5e0; animation: combo-pop 260ms cubic-bezier(.2, 2, .4, 1);
+}
+.fx-combo small { display: block; font-size: 12px; letter-spacing: 0.4em; text-transform: uppercase; opacity: 0.7; }
+.fx-combo.milestone { animation: combo-pop 260ms cubic-bezier(.2, 2, .4, 1), rainbow 600ms linear 2; }
+@keyframes combo-pop { from { transform: translateX(-50%) scale(1.8); opacity: 0.3; } }
+@keyframes rainbow { to { filter: hue-rotate(360deg); } }
+.fx-burst { width: 0; height: 0; --c: #fff; }
+.fx-burst.perfect { --c: #0f3; } .fx-burst.good { --c: #fd0; } .fx-burst.miss { --c: #ff2b4a; }
+.fx-burst .shock { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--c); animation: shock 450ms ease-out forwards; }
+@keyframes shock { to { transform: scale(7); opacity: 0; border-width: 1px; } }
+.fx-burst .spark { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); animation: spark 450ms ease-out forwards; }
+@keyframes spark { from { transform: rotate(var(--a)) translateY(-10px); } to { transform: rotate(var(--a)) translateY(-80px) scale(0.2); opacity: 0; } }
+
+/* ───────────── Zen garden ───────────── */
+main.theme-zen {
+  --perfect: #b8863b; --good: #6b7d5a; --line: #8a8273;
+  color-scheme: light; color: #2a2722; background: #f2ede2 radial-gradient(circle at 70% 50%, #fffaf0 0%, transparent 60%);
+  display: grid; grid-template-columns: 300px 1fr; align-content: start; column-gap: 32px;
+}
+main.theme-zen > * { grid-column: 1; }
+.theme-zen .board { grid-column: 2; grid-row: 1 / span 20; align-self: center; justify-self: center; margin: 40px 40px 110px; }
+.theme-zen header, .theme-zen .controls { flex-direction: column; align-items: flex-start; gap: 10px; }
+.theme-zen .corner { margin-left: 0; }
+.theme-zen h1 { font: 300 34px Georgia, serif; letter-spacing: 0.04em; }
+.theme-zen .muted { color: #8a8273; }
+.theme-zen .stats { font: 300 18px/1.8 Georgia, serif; border-top: 1px solid #d8d0bf; padding-top: 12px; }
+.theme-zen .btn { background: #2a2722; color: #f2ede2; border: 0; border-radius: 42%; box-shadow: 0 6px 14px #0003, inset 0 -4px 0 #0004; transition: transform 200ms cubic-bezier(.3, 1.6, .5, 1); }
+.theme-zen .btn.down { transform: translateY(3px) scale(0.95); box-shadow: 0 2px 4px #0003; }
+.theme-zen .btn.flash-perfect { background: #b8863b; }
+.theme-zen .btn.flash-good { background: #6b7d5a; }
+.theme-zen .btn.flash-miss { background: #8a3b2e; }
+.theme-zen .btn.off { background: #d8d0bf; }
+.theme-zen .ring { border-radius: 42%; /* same stone shape as .theme-zen .btn */ border-width: 4px; box-shadow: none !important; }
+.theme-zen .board { animation: breathe 6s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.01); } }
+.fx-ripple { width: 0; height: 0; --c: #2a2722; }
+.fx-ripple.perfect { --c: #b8863b; } .fx-ripple.good { --c: #6b7d5a; } .fx-ripple.miss { --c: #8a3b2e; }
+.fx-ripple i { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--c); animation: ripple 500ms ease-out forwards; }
+.fx-ripple i:nth-child(2) { animation-delay: 80ms; opacity: 0; }
+.fx-ripple i:nth-child(3) { animation-delay: 160ms; opacity: 0; }
+.fx-ripple.miss i { background: radial-gradient(#8a3b2e66, transparent 70%); border-style: dotted; }
+@keyframes ripple { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(3.2); opacity: 0; } }
+
+/* ───────────── Cockpit HUD ───────────── */
+main.theme-hud { --perfect: #6dffb0; --good: #ffe066; --line: #6dffb0; background: #020806; color: #6dffb0; font-family: ui-monospace, Consolas, monospace; align-items: center; }
+main.theme-hud::after { /* CRT scanlines */
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 900;
+  background: repeating-linear-gradient(#0000 0 2px, #00000040 2px 3px); /* static: no flicker */
+}
+.theme-hud header { align-self: stretch; border-bottom: 1px solid #6dffb033; padding-bottom: 8px; }
+.theme-hud h1 { font: 700 18px ui-monospace, monospace; letter-spacing: 0.3em; }
+.theme-hud h1::before { content: '▲ '; }
+.theme-hud .controls { position: fixed; left: 16px; top: 72px; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 50; opacity: 0.25; transition: opacity 200ms; border-left: 2px solid #6dffb0; padding-left: 10px; }
+.theme-hud .controls:hover, .theme-hud .controls:focus-within { opacity: 1; }
+.theme-hud .stats { position: fixed; right: 16px; top: 72px; width: 220px; font-size: 13px; text-shadow: 0 0 6px #6dffb0; z-index: 50; }
+.theme-hud .board { margin: auto auto 110px; }
+.theme-hud .btn { background: #04140d; border: 1px solid #6dffb055; color: #6dffb0; border-radius: 3px; clip-path: polygon(10% 0, 100% 0, 100% 90%, 90% 100%, 0 100%, 0 10%); }
+.theme-hud .btn.down { background: #6dffb0; color: #020806; }
+.theme-hud .btn.flash-perfect { background: #0b3d24; } .theme-hud .btn.flash-good { background: #3d3a0b; } .theme-hud .btn.flash-miss { background: #3d0b0b; }
+.theme-hud .ring { border-radius: 2px; border-style: dashed; }
+.theme-hud .board.hit-miss::after { /* miss: a soft red frame that fades once, no full-area flash */
+  content: ''; position: absolute; inset: -16px; border: 2px solid #ff4a6a; border-radius: 6px; pointer-events: none; animation: miss-frame 500ms ease-out forwards;
+}
+@keyframes miss-frame { from { opacity: 0.8; } to { opacity: 0; } }
+.fx-float { transform: translate(-50%, -50%); font: 700 13px ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.1em; white-space: nowrap; animation: float-up 500ms ease-out forwards; text-shadow: 0 0 8px currentColor; }
+.fx-float.perfect { color: #6dffb0; } .fx-float.good { color: #ffe066; } .fx-float.miss { color: #ff4a6a; }
+@keyframes float-up { from { margin-top: 0; transform: translate(-50%, -50%) scale(1.4); } to { margin-top: -60px; opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+.fx-combo-bar { position: absolute; left: -48px; top: 0; bottom: 0; width: 14px; border: 1px solid #6dffb055; }
+.fx-combo-bar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill) * 100%); background: linear-gradient(#ffe066, #6dffb0); box-shadow: 0 0 12px #6dffb0; transition: height 150ms; }
+.fx-combo-bar span { position: absolute; top: -22px; left: 50%; transform: translateX(-50%); font-size: 12px; }
+
+
+/* Users who ask their OS for less motion: no scrolling grid, shaking, breathing or bursts. */
+@media (prefers-reduced-motion: reduce) {
+  main.theme-neon::before, .theme-zen .board, .theme-neon .board.hit-miss, .fx-combo.milestone { animation: none; }
+  .fx-burst .spark, .fx-ripple i:nth-child(n+2) { display: none; }
+}
+
+/* Zen and HUD: results as a two-column table */
+:is(.theme-zen, .theme-hud) .results { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; }
+:is(.theme-zen, .theme-hud) .results div { display: contents; }
+:is(.theme-zen, .theme-hud) .results div + div::before { content: none; }
+:is(.theme-zen, .theme-hud) .results dd { text-align: right; }
+:is(.theme-zen, .theme-hud) .finished { display: block; margin-top: 8px; }
+:is(.theme-zen, .theme-hud) .finished::before { content: none; }
+.theme-hud .results dt { opacity: 0.6; text-transform: uppercase; letter-spacing: 0.1em; }
+.theme-hud .results { border-top: 1px solid #6dffb033; padding-top: 6px; }
