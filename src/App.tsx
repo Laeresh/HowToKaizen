@@ -337,7 +337,7 @@ export default function App() {
           : tapsLeft !== null ? `Tap any button to the beat of your music. ${tapsLeft} taps left, then the notes start on the beat.`
           : r ? <>
               <dl className="results">
-                {([['Combo', r.combo], ['Max combo', r.best], ['Perfect', r.counts.perfect], ['Good', r.counts.good], ['Miss', r.counts.miss], ['Hit rate', `${hitRate}%`], ['Accuracy', `${accuracy}%`]] as const)
+                {([...(r.length === Infinity ? [['Notes', total]] : []), ['Combo', r.combo], ['Max combo', r.best], ['Perfect', r.counts.perfect], ['Good', r.counts.good], ['Miss', r.counts.miss], ['Hit rate', `${hitRate}%`], ['Accuracy', `${accuracy}%`]] as [string, string | number][])
                   .map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
               </dl>
               {done && <span className="finished">finished!</span>}
