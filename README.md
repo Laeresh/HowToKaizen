@@ -9,7 +9,7 @@ Unofficial fan project, not affiliated with or endorsed by Azeron.
 Online (coming soon): https://laeresh.github.io/HowToKaizen/
 
 1. In the Azeron software, export your profile and unzip the export.
-2. Open the game and load the `.json` file with **Profile file**.
+2. Open the game and load the `.json` file with **Profile file**. Or use the Azeron software's text export and paste the code into the code box.
 3. Press **Start**.
 
 After a run, a heatmap colours each button by its misses: green for none, through yellow, to red for the most-missed button, with misses / notes on each. A timing meter under the keypad shows whether your hits land early or late.
@@ -35,7 +35,7 @@ npm run build    # static site in dist/
 
 `dist/` can be served by any static host. Every push to `main` is tested, built and published to GitHub Pages by `.github/workflows/deploy.yml` (currently switched off on GitHub; turn it back on with `gh workflow enable deploy.yml`).
 
-The tests use two exported profiles in `fixtures/`: `fps.json` (a partly bound FPS layout) and `all-buttons.json` (every button bound to its own key).
+The tests use two exported profiles in `fixtures/`: `fps.json` (a partly bound FPS layout) and `all-buttons.json` (every button bound to its own key), plus `all-buttons.code.txt`, the same profile as a pasted text code.
 
 ## How profiles map to the keypad
 
@@ -44,6 +44,7 @@ Azeron exports (`azeron-profile-v1`) list bindings per input `id` but no positio
 - Type `1` inputs are keys. The key is in `keyValues[0]`, or in `metaValues[0]` for a lone modifier such as Shift or Ctrl.
 - Type `2` is the keyboard joystick. Its four directions become four targets.
 - Other types (mouse, macros, layers, input 24) are skipped: the browser can't see them.
+- The Azeron software's text export is the same JSON, packed as base64url → LZMA → MessagePack string. `decodeProfileCode` in `src/profile.ts` unpacks it in the browser (via `lzma1`), capped at 5 MB of output.
 - Only Keyzen profiles load (`metaData.device` 9). Other Azeron devices number their inputs differently and would need their own slot table.
 
 The browser receives keys, not buttons. If two buttons send the same key the game warns, because it can't tell them apart.

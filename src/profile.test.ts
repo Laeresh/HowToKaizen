@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { duplicateCodes, lanesFor, parseProfileFile } from './profile.ts'
+import { duplicateCodes, label, lanesFor, parseProfileFile, parseProfileText } from './profile.ts'
 
 const profiles = join(import.meta.dirname, '../fixtures')
 
@@ -46,4 +46,24 @@ test('all-buttons profile puts every key where the Azeron software shows it', ()
   assert.deepEqual(at['23'], [6, 5]) // =
   assert.equal(Object.keys(at).length, 36) // 32 keys + WASD
   assert.ok(Object.values(at).every(([, y]) => y < 7), 'no key fell into the unknown-slot row')
+})
+
+test('a pasted Azeron profile code loads the same bindings as the file export', () => {
+  const fromCode = parseProfileText(readFileSync(join(profiles, 'all-buttons.code.txt'), 'utf8'))
+  const fromFile = parseProfileFile(readFileSync(join(profiles, 'all-buttons.json'), 'utf8'))
+  assert.deepEqual(lanesFor(fromCode[0]), lanesFor(fromFile[0]))
+  assert.equal(fromCode[0].name, 'Copy of Profile #1')
+})
+
+test('profile codes: garbage and oversized codes are rejected', () => {
+  assert.throws(() => parseProfileText('not a code!'), /Not an Azeron profile code/)
+  assert.throws(() => parseProfileText('XQAAAAKyOQEAAAAAAABtf'), /Could not unpack/) // cut short
+  // a header announcing 1 GB of output must be refused before decoding
+  const bomb = Buffer.from([0x5d, 0, 0, 0, 2, 0, 0, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0]).toString('base64url')
+  assert.throws(() => parseProfileText(bomb), /Could not unpack/)
+})
+
+test('key labels', () => {
+  const cases = { ArrowLeft: 'Left', ArrowUp: 'Up', ShiftLeft: 'Shift', AltLeft: 'Alt', ControlLeft: 'Ctrl', KeyQ: 'Q', Digit5: '5', Equal: '=', BracketLeft: '[', Backslash: '\\', F21: 'F21', Tab: 'Tab' }
+  for (const [code, want] of Object.entries(cases)) assert.equal(label(code), want, code)
 })

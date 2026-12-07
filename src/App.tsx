@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { duplicateCodes, lanesFor, parseProfileFile, type RawProfile } from './profile.ts'
+import { duplicateCodes, lanesFor, parseProfileText, type RawProfile } from './profile.ts'
 import { Effects, THEMES, type Theme } from './Effects.tsx'
 import './themes.css'
 import { fitBeat, judgePress, missesByLane, nextBeat, ringHue, zoneOf, type Judgement, type Note } from './game.ts'
@@ -67,11 +67,13 @@ export default function App() {
   const heat = done ? missesByLane(r.notes) : undefined // shown on the keypad once a run ends, until the next Start
   const maxMisses = Math.max(1, ...[...(heat?.values() ?? [])].map(h => h.misses))
 
-  async function loadFile(file: File) {
+  // text = a profile file's contents or a pasted profile code; returns whether it loaded
+  function loadProfile(text: string) {
     try {
-      const list = parseProfileFile(await file.text())
+      const list = parseProfileText(text)
       setProfiles(list); setProfileIdx(0); setError(''); stop()
-    } catch (e) { setError(String(e instanceof Error ? e.message : e)) }
+      return true
+    } catch (e) { setError(String(e instanceof Error ? e.message : e)); return false }
   }
 
   function stop() {
@@ -241,7 +243,11 @@ export default function App() {
     <main className={`theme-${theme}`}>
       <header>
         <h1>HowToKaizen</h1>
-        <label>Profile file <input type="file" accept=".json,application/json" onChange={e => e.target.files?.[0] && loadFile(e.target.files[0])} /></label>
+        <label>Profile file <input type="file" accept=".json,.txt,application/json,text/plain" onChange={async e => { const f = e.target.files?.[0]; if (f) loadProfile(await f.text()) }} /></label>
+        <form className="code-form" onSubmit={e => { e.preventDefault(); const input = e.currentTarget.elements.namedItem('code') as HTMLInputElement; if (loadProfile(input.value)) input.value = '' }}>
+          <input name="code" placeholder="…or paste a profile code" aria-label="Profile code" autoComplete="off" spellCheck={false} />
+          <button>Load code</button>
+        </form>
         {profiles.length > 1 && (
           <select value={profileIdx} onChange={e => { stop(); setEditing(false); setProfileIdx(+e.target.value) }}>
             {profiles.map((p, i) => <option key={i} value={i}>{p.name}</option>)}
@@ -259,7 +265,7 @@ export default function App() {
         <h2>How to play</h2>
         <ol>
           <li>Open the Azeron software, export your profile and unzip it.</li>
-          <li>Load the <code>.json</code> file with <b>Profile file</b>. Your keypad appears with its bound keys.</li>
+          <li>Load the <code>.json</code> file with <b>Profile file</b>, or copy the profile as text in the Azeron software and paste it into the code box. Your keypad appears with its bound keys.</li>
           <li>Press <b>Start</b>. A ring closes in on one button per beat. Press that button when the ring lands on it.</li>
         </ol>
         <h3>Ring colours</h3>

@@ -1,3 +1,5 @@
+import { decompress } from 'lzma1'
+
 // Azeron software exports (`azeron-profile-v1`) store bindings per input id, not positions.
 // Positions below are the Keyzen's physical slots, read off the Azeron software layout view.
 // shortcut: id 24 (type 4, likely the joystick click) is not placed; add it once we know what it sends.
@@ -32,8 +34,13 @@ type ProfileFile = { profiles: RawProfile[] }
 const KEYZEN_DEVICE = 9
 
 export function label(code: string) {
-  const named: Record<string, string> = { Escape: 'Esc', Space: 'Space', ControlLeft: 'Ctrl', ControlRight: 'RCtrl', ShiftRight: 'RShift', AltRight: 'RAlt' }
-  return named[code] ?? code.replace(/^(Key|Digit|Arrow)/, '').replace(/Left$/, '')
+  const named: Record<string, string> = {
+    Escape: 'Esc', ControlLeft: 'Ctrl', ControlRight: 'RCtrl', ShiftRight: 'RShift', AltRight: 'RAlt',
+    Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
+    Comma: ',', Period: '.', Slash: '/', Backquote: '`',
+  }
+  // only modifiers drop "Left" (ShiftLeft → Shift); ArrowLeft must stay "Left"
+  return named[code] ?? code.replace(/^(Shift|Alt|Meta)Left$/, '$1').replace(/^(Key|Digit|Arrow)/, '')
 }
 
 // Codes sent by more than one lane: the browser can't tell those buttons apart.
@@ -41,6 +48,31 @@ export function duplicateCodes(lanes: Lane[]) {
   const seen = new Map<string, Lane[]>()
   for (const l of lanes) seen.set(l.code, [...(seen.get(l.code) ?? []), l])
   return new Map([...seen].filter(([, ls]) => ls.length > 1))
+}
+
+const MAX_PROFILE_BYTES = 5_000_000 // real profiles are ~80–250 KB; stops a pasted code that expands to gigabytes
+
+// Azeron's "export as text" code: base64url( LZMA "alone" stream( MessagePack string( profile JSON ) ) ).
+export function decodeProfileCode(code: string): string {
+  const b64 = code.replace(/[`\s]/g, '') // tolerate code fences and line breaks from chat apps
+  if (!/^[A-Za-z0-9_-]+$/.test(b64)) throw new Error('Not an Azeron profile code (expected letters, digits, - and _ only)')
+  let data: Uint8Array
+  try {
+    const bytes = Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+    data = decompress(bytes, { maxOutputLength: MAX_PROFILE_BYTES })
+  }
+  catch { throw new Error('Could not unpack this profile code. Copy it again from the Azeron software, all of it.') }
+  // MessagePack string header: fixstr 0xa0–0xbf, str8 0xd9, str16 0xda, str32 0xdb
+  const t = data[0]
+  const skip = (t & 0xe0) === 0xa0 ? 1 : t === 0xd9 ? 2 : t === 0xda ? 3 : t === 0xdb ? 5 : 0
+  if (!skip) throw new Error('Unexpected content in this profile code')
+  return new TextDecoder().decode(data.subarray(skip))
+}
+
+// A profile file's JSON, or a pasted profile code.
+export function parseProfileText(text: string): RawProfile[] {
+  const t = text.trim()
+  return parseProfileFile(t.startsWith('{') ? t : decodeProfileCode(t))
 }
 
 export function parseProfileFile(text: string): RawProfile[] {

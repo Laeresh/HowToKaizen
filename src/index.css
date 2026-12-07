@@ -6,6 +6,8 @@ header, .controls { display: flex; gap: 16px; align-items: center; flex-wrap: wr
 h1 { margin: 0; font-size: 22px; }
 header { align-self: stretch; }
 .corner { margin-left: auto; display: flex; gap: 8px; }
+.code-form { display: flex; gap: 6px; }
+.code-form input { width: 14em; }
 .icon-btn { width: 32px; height: 32px; border-radius: 50%; font-weight: 700; font-size: 16px; cursor: pointer; }
 .help { max-width: 60ch; background: var(--ui-bg); color: var(--ui-fg); font-family: var(--ui-font); border: 1px solid var(--ui-border); border-radius: 10px; padding: 8px 24px 20px; line-height: 1.45; }
 .help::backdrop { background: #0008; }
