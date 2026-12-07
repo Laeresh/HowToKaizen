@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { judgePress, missesByLane, ringHue, type Note } from './game.ts'
+import { fitBeat, judgePress, missesByLane, nextBeat, ringHue, type Note } from './game.ts'
 
 const codes = ['KeyA', 'KeyB']
 const W = 0.13
@@ -37,4 +37,18 @@ test('ringHue: cyan far out, yellow at the window edge, green on the beat, red a
   assert.equal(ringHue(W, W, 1.2), 55)
   assert.equal(ringHue(0, W, 1.2), 130)
   assert.equal(ringHue(-W, W, 1.2), 0)
+})
+
+test('fitBeat recovers tempo and phase from slightly sloppy taps', () => {
+  const taps = [10, 10.51, 10.99, 11.5, 12.02, 12.5, 12.98, 13.5] // 120 BPM starting at 10s, ±20 ms jitter
+  const { period, phase } = fitBeat(taps)
+  assert.ok(Math.abs(period - 0.5) < 0.005, `period ${period}`)
+  assert.ok(Math.abs(phase - 10) < 0.02, `phase ${phase}`)
+})
+
+test('nextBeat lands on the grid with enough lead time', () => {
+  const grid = { period: 0.5, phase: 10 }
+  assert.equal(nextBeat(grid, 13.6, 1.2), 15) // 13.6 + 1.2 = 14.8 → next beat 15
+  assert.equal(nextBeat(grid, 13.8, 1.2), 15)
+  assert.equal(nextBeat(grid, 13.9, 1.2), 15.5)
 })

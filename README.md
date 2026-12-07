@@ -14,6 +14,8 @@ Online (coming soon): https://laeresh.github.io/HowToKaizen/
 
 After a run, a heatmap colours each button by its misses: green for none, through yellow, to red for the most-missed button, with misses / notes on each. A timing meter under the keypad shows whether your hits land early or late.
 
+Playing along to music? Press **Tap tempo** and tap any button 8 times to the beat: the run starts on your music's beat at the tapped tempo.
+
 The **?** button in the top right explains the ring colours, settings and scores.
 
 ## Privacy

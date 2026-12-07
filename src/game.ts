@@ -42,3 +42,20 @@ export function ringHue(dt: number, window: number, approach: number) {
   if (dt >= -PERFECT) return 130
   return lerp(55, 0, (-dt - PERFECT) / (window - PERFECT || 1))
 }
+
+// Tap tempo: least-squares line through tap times (tap i at phase + i * period), so one sloppy tap barely moves the beat.
+// shortcut: assumes no skipped or doubled taps; an outlier filter would help if users report odd tempos.
+export function fitBeat(taps: number[]) {
+  const n = taps.length
+  const meanI = (n - 1) / 2
+  const meanT = taps.reduce((a, b) => a + b, 0) / n
+  let num = 0, den = 0
+  taps.forEach((t, i) => { num += (i - meanI) * (t - meanT); den += (i - meanI) ** 2 })
+  const period = num / den
+  return { period, phase: meanT - period * meanI }
+}
+
+// First beat on the fitted grid that is at least `lead` seconds after `now`, so its ring has time to appear.
+export function nextBeat({ period, phase }: { period: number; phase: number }, now: number, lead: number) {
+  return phase + Math.ceil((now + lead - phase) / period) * period
+}

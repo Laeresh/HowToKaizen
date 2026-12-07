@@ -34,6 +34,8 @@ header { align-self: stretch; }
 .btn.flash-good { background: #5a5a2a; }
 .btn.flash-miss { background: #6b2f2f; }
 .flash-text { position: absolute; bottom: 4px; font-size: 0.77em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.tap-countdown { position: absolute; inset: 0; display: grid; place-items: center; font: 800 96px/1 system-ui; pointer-events: none; z-index: 6; opacity: 0.85; animation: tap-pop 200ms ease-out; }
+@keyframes tap-pop { from { transform: scale(1.3); opacity: 0.4; } }
 .ring { box-sizing: border-box; /* border inside the box, or thicker borders push the centre off the button */
   position: absolute; border-radius: 10px; border: 3px solid #7be5e0;
   pointer-events: none; box-shadow: 0 0 12px #7be5e080;

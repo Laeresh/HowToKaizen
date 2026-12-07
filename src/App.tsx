@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { duplicateCodes, lanesFor, parseProfileFile, type RawProfile } from './profile.ts'
 import { Effects, THEMES, type Theme } from './Effects.tsx'
 import './themes.css'
-import { judgePress, missesByLane, ringHue, zoneOf, type Judgement, type Note } from './game.ts'
+import { fitBeat, judgePress, missesByLane, nextBeat, ringHue, zoneOf, type Judgement, type Note } from './game.ts'
 
+const TAPS = 8 // taps needed for tap tempo
 const MIN_APPROACH = 1.2 // seconds a ring is visible before its beat, at fast tempos
 
 // Switched-off buttons are kept in this browser's localStorage only; nothing is sent anywhere.
@@ -47,6 +48,9 @@ export default function App() {
   const [pressed, setPressed] = useState<Set<string>>(new Set())
   const [disabled, setDisabled] = useState<Set<string>>(new Set()) // lane keys switched off in edit mode
   const [editing, setEditing] = useState(false)
+  const [tapsLeft, setTapsLeft] = useState<number | null>(null) // tap tempo in progress
+  const tap = useRef<{ ctx: AudioContext; times: number[] } | null>(null)
+  const addTapLatest = useRef(() => {}) // the key listener calls this, so taps always use the current settings
   const [, setFrame] = useState(0)
   const run = useRef<Run | null>(null)
   const help = useRef<HTMLDialogElement>(null)
@@ -72,6 +76,32 @@ export default function App() {
   function stop() {
     run.current?.ctx.close()
     run.current = null
+    tap.current?.ctx.close()
+    tap.current = null
+    setTapsLeft(null)
+  }
+
+  // Tap tempo: the taps and the run share one AudioContext, so notes continue on the tapped beat grid.
+  function startTapTempo() {
+    stop()
+    setEditing(false)
+    tap.current = { ctx: new AudioContext(), times: [] }
+    setTapsLeft(TAPS)
+  }
+
+  function addTap() {
+    const tp = tap.current!
+    tp.times.push(tp.ctx.currentTime)
+    if (tp.times.length < TAPS) return setTapsLeft(TAPS - tp.times.length)
+    tap.current = null
+    setTapsLeft(null)
+    const beat = fitBeat(tp.times)
+    const tapped = 60 / beat.period
+    if (!(tapped >= 20 && tapped <= 180)) {
+      tp.ctx.close()
+      return setError(`Tapped ${Math.round(tapped) || '?'} BPM, outside 20–180. Try again, tapping every other beat for fast songs.`)
+    }
+    start({ ctx: tp.ctx, ...beat })
   }
 
   function toggleSound() {
@@ -87,12 +117,18 @@ export default function App() {
     if (profile) saveDisabled(profile, next)
   }
 
-  function start() {
-    stop()
+  addTapLatest.current = addTap
+
+  function start(beat?: { ctx: AudioContext; period: number; phase: number }) {
+    if (!beat) stop()
     setEditing(false)
+    setError('')
     const pool = lanes.flatMap((l, i) => (disabled.has(l.key) ? [] : [i]))
-    const ctx = new AudioContext()
-    const t0 = ctx.currentTime + 2
+    const ctx = beat?.ctx ?? new AudioContext()
+    const period = beat?.period ?? 60 / bpm
+    const approach = Math.max(MIN_APPROACH, period) // at slow tempos the next ring appears as the previous beat lands
+    const t0 = beat ? nextBeat(beat, ctx.currentTime, approach) : ctx.currentTime + 2
+    if (beat) setBpm(Math.round(60 / period))
     const out = ctx.createGain() // master volume: muting zeroes this, never suspends ctx, because ctx is also the game clock
     out.gain.value = muted ? 0 : 1
     out.connect(ctx.destination)
@@ -102,12 +138,11 @@ export default function App() {
       let pick = Math.floor(Math.random() * pool.length)
       if (pool[pick] === prev && pool.length > 1) pick = (pick + 1) % pool.length
       const lane = pool[pick]
-      notes.push({ lane, t: t0 + (i * 60) / bpm })
+      notes.push({ lane, t: t0 + i * period })
       prev = lane
       beep(ctx, out, notes[i].t - latency, i % 4 === 0 ? 1320 : 880)
     }
-    // at slow tempos the next ring appears as the previous beat lands, so one is always on screen
-    run.current = { ctx, out, approach: Math.max(MIN_APPROACH, 60 / bpm), window: windowMs / 1000, notes, combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
+    run.current = { ctx, out, approach, window: windowMs / 1000, notes, combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
   }
 
   function judge(r: Run, note: Note, result: Judgement, now: number, text: string = result) {
@@ -145,6 +180,7 @@ export default function App() {
       e.preventDefault() // Space/Ctrl/Esc etc. must not scroll or trigger browser actions
       setPressed(p => new Set(p).add(e.code))
       const r = run.current
+      if (tap.current && !e.repeat) return addTapLatest.current()
       if (e.repeat || !r) return
       const t = r.ctx.currentTime
       const press = judgePress(r.notes, lanes.map(l => l.code), e.code, t, r.window)
@@ -196,6 +232,7 @@ export default function App() {
         <ul>
           <li><b>Theme</b>: how the game looks. Every theme shows the same timing meter.</li>
           <li><b>BPM</b>: notes per minute.</li>
+          <li><b>Tap tempo</b>: playing along to music? Click it, then tap any button 8 times to the beat. The game measures the tempo and starts the run right on the beat of your music.</li>
           <li><b>Hit window</b>: how far from the beat a press still counts. Perfect is always within 50 ms.</li>
           <li><b>Keypad size</b>: how big the keypad is drawn.</li>
           <li><b>Notes</b>: how many notes a run has.</li>
@@ -231,17 +268,19 @@ export default function App() {
           {Object.entries(THEMES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select></label>
         <label>BPM <input type="range" min={20} max={180} value={bpm} onChange={e => setBpm(+e.target.value)} /> {bpm}</label>
+        <button onClick={tapsLeft === null ? startTapTempo : stop} disabled={!active.length} aria-pressed={tapsLeft !== null}>{tapsLeft === null ? 'Tap tempo' : 'Cancel tapping'}</button>
         <label>Hit window <input type="range" min={50} max={400} step={10} value={windowMs} onChange={e => setWindowMs(+e.target.value)} /> ±{windowMs} ms</label>
         <label>Keypad size <input type="range" min={40} max={140} value={U} onChange={e => setUnit(+e.target.value)} /></label>
         <label>Notes <input type="number" min={8} max={500} defaultValue={length}
           onBlur={e => { const n = Math.min(500, Math.max(8, Math.round(+e.target.value) || 8)); setLength(n); e.target.value = String(n) }} /></label>
         <label><input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)} /> Show key labels</label>
         <button onClick={() => { stop(); setEditing(e => !e) }} disabled={!lanes.length} aria-pressed={editing}>{editing ? 'Done editing' : 'Edit buttons'}</button>
-        <button onClick={start} disabled={!active.length}>{r ? 'Restart' : 'Start'}</button>
+        <button onClick={() => start()} disabled={!active.length}>{r ? 'Restart' : 'Start'}</button>
       </div>
 
       <div className="stats">
         {editing ? 'Edit mode: click a button to switch it on or off. Switched-off buttons never get notes.'
+          : tapsLeft !== null ? `Tap any button to the beat of your music. ${tapsLeft} taps left, then the run starts on the beat.`
           : r ? <>
               <dl className="results">
                 {([['Combo', r.combo], ['Best', r.best], ['Perfect', r.counts.perfect], ['Good', r.counts.good], ['Miss', r.counts.miss], ['Hit rate', `${hitRate}%`], ['Accuracy', `${accuracy}%`]] as const)
@@ -276,6 +315,7 @@ export default function App() {
           const color = `hsl(${ringHue(n.t - now, r.window, r.approach)} 85% 60%)`
           return <div key={n.t} className={`ring ${zone}`} style={{ left: c.x - s / 2, top: c.y - s / 2, width: s, height: s, opacity: 1 - p * 0.6, borderColor: color, boxShadow: `0 0 ${zone === 'perfect' ? 18 : 10}px ${color}` }} />
         })}
+        {tapsLeft !== null && <div key={tapsLeft} className="tap-countdown">{tapsLeft}</div>}
         {r && <Effects theme={theme} lanes={lanes} U={U} now={now} flash={r.flash} combo={r.combo} notes={r.notes} window={r.window} width={width} />}
       </div>
     </main>
