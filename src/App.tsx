@@ -14,7 +14,7 @@ function saveDisabled(p: RawProfile, keys: Set<string>) {
   try { localStorage.setItem(storageKey(p), JSON.stringify([...keys])) } catch { /* storage blocked: choice lasts this session only */ }
 }
 
-type Run = { ctx: AudioContext; approach: number; window: number; notes: Note[]; combo: number; best: number; counts: Record<Judgement, number>; flash?: { lane: number; result: Judgement; text: string; until: number } }
+type Run = { ctx: AudioContext; out: GainNode; approach: number; window: number; notes: Note[]; combo: number; best: number; counts: Record<Judgement, number>; flash?: { lane: number; result: Judgement; text: string; until: number } }
 
 export default function App() {
   const [profiles, setProfiles] = useState<RawProfile[]>([])
@@ -25,6 +25,7 @@ export default function App() {
   const [windowMs, setWindowMs] = useState(130)
   const [U, setUnit] = useState(() => { try { return Number(localStorage.getItem('howtokaizen:size')) || 72 } catch { return 72 } }) // px per grid unit
   const [showLabels, setShowLabels] = useState(true)
+  const [muted, setMuted] = useState(() => { try { return localStorage.getItem('howtokaizen:muted') === '1' } catch { return false } })
   const [pressed, setPressed] = useState<Set<string>>(new Set())
   const [disabled, setDisabled] = useState<Set<string>>(new Set()) // lane keys switched off in edit mode
   const [editing, setEditing] = useState(false)
@@ -53,6 +54,13 @@ export default function App() {
     run.current = null
   }
 
+  function toggleSound() {
+    const next = !muted
+    setMuted(next)
+    if (run.current) run.current.out.gain.value = next ? 0 : 1 // takes effect mid-run
+    try { localStorage.setItem('howtokaizen:muted', next ? '1' : '0') } catch { /* storage blocked: choice lasts this session */ }
+  }
+
   function toggleLane(key: string) {
     const next = new Set(disabled)
     if (!next.delete(key)) next.add(key)
@@ -66,6 +74,9 @@ export default function App() {
     const pool = lanes.flatMap((l, i) => (disabled.has(l.key) ? [] : [i]))
     const ctx = new AudioContext()
     const t0 = ctx.currentTime + 2
+    const out = ctx.createGain() // master volume: muting zeroes this, never suspends ctx, because ctx is also the game clock
+    out.gain.value = muted ? 0 : 1
+    out.connect(ctx.destination)
     const latency = ctx.outputLatency || ctx.baseLatency || 0 // speakers play this much after the clock: click early so it is heard on the beat
     const notes: Note[] = []
     for (let i = 0, prev = -1; i < length; i++) {
@@ -74,10 +85,10 @@ export default function App() {
       const lane = pool[pick]
       notes.push({ lane, t: t0 + (i * 60) / bpm })
       prev = lane
-      beep(ctx, notes[i].t - latency, i % 4 === 0 ? 1320 : 880)
+      beep(ctx, out, notes[i].t - latency, i % 4 === 0 ? 1320 : 880)
     }
     // at slow tempos the next ring appears as the previous beat lands, so one is always on screen
-    run.current = { ctx, approach: Math.max(MIN_APPROACH, 60 / bpm), window: windowMs / 1000, notes, combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
+    run.current = { ctx, out, approach: Math.max(MIN_APPROACH, 60 / bpm), window: windowMs / 1000, notes, combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
   }
 
   function judge(r: Run, note: Note, result: Judgement, now: number, text: string = result) {
@@ -145,7 +156,10 @@ export default function App() {
         )}
         {profiles.length > 0 && <span className="muted">{profile?.name} · {active.length} of {lanes.length} buttons in play</span>}
         {error && <span className="error">{error}</span>}
-        <button className="help-btn" onClick={() => help.current?.showModal()} aria-label="Help">?</button>
+        <span className="corner">
+          <button className="icon-btn" onClick={toggleSound} aria-pressed={!muted} aria-label={muted ? 'Sound off, click to turn on' : 'Sound on, click to turn off'} title={muted ? 'Sound off' : 'Sound on'}>{muted ? '🔇' : '🔊'}</button>
+          <button className="icon-btn" onClick={() => help.current?.showModal()} aria-label="Help">?</button>
+        </span>
       </header>
 
       <dialog ref={help} className="help" onClick={e => e.target === help.current && help.current.close()}>
@@ -174,7 +188,7 @@ export default function App() {
           <li>The browser only sees keys, not buttons. If two buttons send the same key, a warning shows: rebind one or switch it off.</li>
           <li>Mouse, macro and layer bindings are not used.</li>
           <li>Unofficial fan project, not affiliated with or endorsed by Azeron.</li>
-          <li>Everything stays on your machine. Your profile is never uploaded; switched-off buttons and keypad size are saved in this browser only.</li>
+          <li>Everything stays on your machine. Your profile is never uploaded; switched-off buttons, keypad size and sound on/off are saved in this browser only.</li>
         </ul>
         <form method="dialog"><button>Close</button></form>
       </dialog>
@@ -230,13 +244,13 @@ export default function App() {
   )
 }
 
-function beep(ctx: AudioContext, at: number, freq: number) {
+function beep(ctx: AudioContext, out: AudioNode, at: number, freq: number) {
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
   osc.frequency.value = freq
   gain.gain.setValueAtTime(0.15, at)
   gain.gain.exponentialRampToValueAtTime(0.001, at + 0.06)
-  osc.connect(gain).connect(ctx.destination)
+  osc.connect(gain).connect(out)
   osc.start(at)
   osc.stop(at + 0.07)
 }

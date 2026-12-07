@@ -16,7 +16,7 @@ The **?** button in the top right explains the ring colours, settings and scores
 
 ## Privacy
 
-Everything runs in the browser. The profile file is read locally and never uploaded. Switched-off buttons (per profile) and the keypad size are saved in the browser's `localStorage`. There is no backend, analytics or cookies.
+Everything runs in the browser. The profile file is read locally and never uploaded. Switched-off buttons (per profile), the keypad size and sound on/off are saved in the browser's `localStorage`. There is no backend, analytics or cookies.
 
 ## Develop
 
