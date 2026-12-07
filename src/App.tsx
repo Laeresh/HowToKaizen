@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { duplicateCodes, lanesFor, parseProfileText, type RawProfile } from './profile.ts'
 import { Effects, THEMES, type Theme } from './Effects.tsx'
 import './themes.css'
-import { fitBeat, judgePress, missesByLane, nextBeat, ringHue, zoneOf, type Judgement, type Note } from './game.ts'
+import { fitBeat, judgePress, missesByLane, nextBeat, ringHue, rollLane, ROLLS, zoneOf, type Judgement, type Note, type Roll } from './game.ts'
 
 const TAPS = 8 // taps needed for tap tempo
 const MIN_APPROACH = 1.2 // seconds a ring is visible before its beat, at fast tempos
@@ -17,7 +17,7 @@ function saveDisabled(p: RawProfile, keys: Set<string>) {
   try { localStorage.setItem(storageKey(p), JSON.stringify([...keys])) } catch { /* storage blocked: choice lasts this session only */ }
 }
 
-type Run = { ctx: AudioContext; out: GainNode; latency: number; pool: number[]; period: number; endless: boolean; resyncing?: boolean; approach: number; window: number; notes: Note[]; combo: number; best: number; counts: Record<Judgement, number>; flash?: { lane: number; result: Judgement; text: string; until: number } }
+type Run = { ctx: AudioContext; out: GainNode; latency: number; pool: number[]; roll: Roll; length: number; period: number; endless: boolean; resyncing?: boolean; approach: number; window: number; notes: Note[]; combo: number; best: number; counts: Record<Judgement, number>; flash?: { lane: number; result: Judgement; text: string; until: number } }
 
 // A setting kept in this browser's localStorage. A missing, corrupt or wrong-typed value falls back to the default.
 function useStored<T>(name: string, initial: T) {
@@ -45,6 +45,8 @@ export default function App() {
   const [showLabels, setShowLabels] = useStored('labels', true)
   const [muted, setMuted] = useStored('muted', false)
   const [storedTheme, setTheme] = useStored<string>('theme', 'classic')
+  const [storedRoll, setRoll] = useStored<string>('roll', 'standard')
+  const roll: Roll = storedRoll in ROLLS ? (storedRoll as Roll) : 'standard'
   const theme = (storedTheme in THEMES ? storedTheme : 'classic') as Theme
   const [pressed, setPressed] = useState<Set<string>>(new Set())
   const [disabled, setDisabled] = useState<Set<string>>(new Set()) // lane keys switched off in edit mode
@@ -164,9 +166,9 @@ export default function App() {
     out.gain.value = muted ? 0 : 1
     out.connect(ctx.destination)
     const latency = ctx.outputLatency || ctx.baseLatency || 0 // speakers play this much after the clock: click early so it is heard on the beat
-    const r: Run = { ctx, out, latency, pool, period, endless, approach, window: windowMs / 1000, notes: [], combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
+    const r: Run = { ctx, out, latency, pool, roll, length: endless ? Infinity : length, period, endless, approach, window: windowMs / 1000, notes: [], combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
     addNote(r, t0)
-    while (endless ? r.notes.at(-1)!.t < t0 + approach : r.notes.length < length) addNote(r)
+    while (r.notes.at(-1)!.t < t0 + approach && r.notes.length < r.length) addNote(r)
     run.current = r
   }
 
@@ -199,8 +201,9 @@ export default function App() {
       if (r && r.ctx.state !== 'closed') { // closed = stopped: its clock is frozen, finish() drew the last frame
         const t = r.ctx.currentTime
         for (const n of r.notes) if (!n.result && t > n.t + r.window) judge(r, n, 'miss', t)
+        // notes are rolled just ahead of time so Memory reacts to recent misses
         // shortcut: endless runs keep every note for the heatmap; fine for hours of play, trim old notes if it ever lags
-        while (r.endless && !r.resyncing && r.notes.at(-1)!.t < t + r.approach + 1) addNote(r)
+        while (!r.resyncing && r.notes.length < r.length && r.notes.at(-1)!.t < t + r.approach + 1) addNote(r)
         if (t < (r.notes.at(-1)?.t ?? 0) + r.window + 0.6) setFrame(f => f + 1) // + time for the last flash to fade
       }
       id = requestAnimationFrame(tick)
@@ -279,6 +282,7 @@ export default function App() {
           <li><b>Hit window</b>: how far from the beat a press still counts. Perfect is always within 50 ms.</li>
           <li><b>Keypad size</b>: how big the keypad is drawn.</li>
           <li><b>Notes</b>: how many notes a run has. <b>Endless</b> keeps going until you press <b>Stop</b>, handy for songs of any length.</li>
+          <li><b>Roll</b>: how the next button is picked. <b>Standard</b> never repeats the previous button. <b>Equal</b> gives every button the same chance, repeats included. <b>Memory</b> makes a button more likely each time you miss it and less likely again each time you hit it, without repeats.</li>
           <li><b>Stop</b> ends the run and keeps your results and heatmap. <b>Restart</b> throws them away and starts over.</li>
           <li><b>Show key labels</b>: switch off to practise by feel. A label still shows while you hold its key.</li>
           <li><b>Edit buttons</b>: click buttons to take them out of play, for example to learn a few at a time.</li>
@@ -311,6 +315,9 @@ export default function App() {
       <div className="controls">
         <label>Theme <select value={theme} onChange={e => setTheme(e.target.value)}>
           {Object.entries(THEMES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        </select></label>
+        <label>Roll <select value={roll} onChange={e => setRoll(e.target.value)}>
+          {Object.entries(ROLLS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select></label>
         <label>BPM <input type="range" min={20} max={180} value={bpm} onChange={e => setBpm(+e.target.value)} /> {bpm}</label>
         <button onClick={tapsLeft === null ? startTapTempo : cancelTapTempo} disabled={!active.length} aria-pressed={tapsLeft !== null}>{tapsLeft === null ? (r?.endless ? 'Resync tempo' : 'Tap tempo') : 'Cancel tapping'}</button>
@@ -369,12 +376,9 @@ export default function App() {
   )
 }
 
-// Appends the next note one beat after the last (or at t), on a lane that differs from the previous one, with its click.
+// Appends the next note one beat after the last (or at t), on a lane picked by the run's roll mode, with its click.
 function addNote(r: Run, t = r.notes.at(-1)!.t + r.period) {
-  const prev = r.notes.at(-1)?.lane
-  let pick = Math.floor(Math.random() * r.pool.length)
-  if (r.pool[pick] === prev && r.pool.length > 1) pick = (pick + 1) % r.pool.length
-  r.notes.push({ lane: r.pool[pick], t })
+  r.notes.push({ lane: rollLane(r.pool, r.notes, r.roll), t })
   beep(r.ctx, r.out, t - r.latency, (r.notes.length - 1) % 4 === 0 ? 1320 : 880)
 }
 

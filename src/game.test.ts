@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fitBeat, judgePress, missesByLane, nextBeat, ringHue, type Note } from './game.ts'
+import { fitBeat, judgePress, missesByLane, missWeights, nextBeat, ringHue, rollLane, type Note } from './game.ts'
 
 const codes = ['KeyA', 'KeyB']
 const W = 0.13
@@ -51,4 +51,24 @@ test('nextBeat lands on the grid with enough lead time', () => {
   assert.equal(nextBeat(grid, 13.6, 1.2), 15) // 13.6 + 1.2 = 14.8 → next beat 15
   assert.equal(nextBeat(grid, 13.8, 1.2), 15)
   assert.equal(nextBeat(grid, 13.9, 1.2), 15.5)
+})
+
+test('missWeights: misses add, hits take off down to 1', () => {
+  const w = missWeights([
+    { lane: 0, t: 1, result: 'miss' }, { lane: 0, t: 2, result: 'miss' }, { lane: 0, t: 3, result: 'good' },
+    { lane: 1, t: 4, result: 'perfect' }, { lane: 2, t: 5 },
+  ])
+  assert.deepEqual([w.get(0), w.get(1), w.get(2)], [2, 1, undefined])
+})
+
+test('rollLane modes', () => {
+  const notes: Note[] = [{ lane: 1, t: 1, result: 'miss' }, { lane: 1, t: 2, result: 'miss' }, { lane: 0, t: 3, result: 'good' }]
+  const counts = (roll: 'standard' | 'equal' | 'memory') => {
+    const c = [0, 0, 0]
+    for (let i = 0; i < 300; i++) c[rollLane([0, 1, 2], notes, roll, () => i / 300)]++
+    return c
+  }
+  assert.deepEqual(counts('equal'), [100, 100, 100])
+  assert.deepEqual(counts('standard'), [0, 200, 100]) // the previous lane's share goes to the next one
+  assert.deepEqual(counts('memory'), [0, 225, 75]) // lane 1 weight 3, lane 2 weight 1, previous lane 0 excluded
 })

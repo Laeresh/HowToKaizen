@@ -59,3 +59,31 @@ export function fitBeat(taps: number[]) {
 export function nextBeat({ period, phase }: { period: number; phase: number }, now: number, lead: number) {
   return phase + Math.ceil((now + lead - phase) / period) * period
 }
+
+export const ROLLS = { standard: 'Standard', equal: 'Equal', memory: 'Memory' }
+export type Roll = keyof typeof ROLLS
+
+// Memory weights in note order: every lane starts at 1, a miss adds 1, a hit takes 1 off again (never below 1).
+export function missWeights(notes: Note[]) {
+  const w = new Map<number, number>()
+  for (const n of notes) if (n.result) w.set(n.lane, Math.max(1, (w.get(n.lane) ?? 1) + (n.result === 'miss' ? 1 : -1)))
+  return w
+}
+
+// Picks the lane for the next note. standard: no repeat of the previous lane; equal: uniform, repeats allowed;
+// memory: weighted by missWeights, no repeat.
+export function rollLane(pool: number[], notes: Note[], roll: Roll, rand = Math.random) {
+  const prev = notes.at(-1)?.lane
+  if (roll === 'equal') return pool[Math.floor(rand() * pool.length)]
+  if (roll === 'standard') {
+    let pick = Math.floor(rand() * pool.length)
+    if (pool[pick] === prev && pool.length > 1) pick = (pick + 1) % pool.length
+    return pool[pick]
+  }
+  const w = missWeights(notes)
+  const ws = pool.map(l => (l === prev && pool.length > 1 ? 0 : w.get(l) ?? 1))
+  let x = rand() * ws.reduce((a, b) => a + b, 0)
+  let pick = pool[0]
+  for (let i = 0; i < pool.length; i++) if (ws[i] > 0) { pick = pool[i]; if ((x -= ws[i]) < 0) break }
+  return pick
+}

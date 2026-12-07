@@ -16,6 +16,8 @@ After a run, a heatmap colours each button by its misses: green for none, throug
 
 Playing along to music? Press **Tap tempo** and tap any button 8 times to the beat: the run starts on your music's beat at the tapped tempo. Tick **Endless** for songs of any length and press **Stop** when the music ends; your results and heatmap stay on screen. When the next song starts, press **Resync tempo** and tap 8 times: the run carries on at the new tempo.
 
+**Roll** picks how the next button is chosen: **Standard** never repeats the previous button, **Equal** gives every button the same chance (repeats allowed), **Memory** makes buttons you miss come up more often until you hit them again.
+
 The **?** button in the top right explains the ring colours, settings and scores.
 
 ## Privacy
