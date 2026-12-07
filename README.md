@@ -6,6 +6,8 @@ Unofficial fan project, not affiliated with or endorsed by Azeron.
 
 ## Play
 
+Online: https://laeresh.github.io/HowToKaizen/
+
 1. In the Azeron software, export your profile and unzip the export.
 2. Open the game and load the `.json` file with **Profile file**.
 3. Press **Start**.
@@ -27,7 +29,7 @@ npm test         # profile parsing and scoring tests
 npm run build    # static site in dist/
 ```
 
-`dist/` can be served by any static host.
+`dist/` can be served by any static host. Every push to `main` is tested, built and published to GitHub Pages by `.github/workflows/deploy.yml`.
 
 The tests use two exported profiles in `fixtures/`: `fps.json` (a partly bound FPS layout) and `all-buttons.json` (every button bound to its own key).
 
