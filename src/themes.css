@@ -1,3 +1,10 @@
+/* Theme fonts are bundled with the site (OFL-1.1), never loaded from a font CDN: no player data leaves the browser. */
+@import '@fontsource/orbitron/500.css';
+@import '@fontsource/orbitron/900.css';
+@import '@fontsource/cormorant-garamond/400.css';
+@import '@fontsource/cormorant-garamond/600.css';
+@import '@fontsource/share-tech-mono/400.css';
+
 /* Themes, selected by main.theme-<key> (classic has no rules: it is index.css). Shared effect layers come first. */
 
 .fx-burst, .fx-ripple, .fx-float { position: absolute; pointer-events: none; z-index: 5; }
@@ -40,7 +47,7 @@ main.theme-neon > * { position: relative; z-index: 1; }
 @keyframes shake { 25% { transform: translate(-3px, 1px); } 50% { transform: translate(3px, -1px); } 75% { transform: translate(-1px, 0); } }
 .fx-combo {
   position: absolute; left: 50%; top: -96px; transform: translateX(-50%); text-align: center; pointer-events: none;
-  font: 900 56px/1 system-ui; color: #fff; text-shadow: 0 0 18px #ff2bd6, 0 0 36px #7be5e0; animation: combo-pop 260ms cubic-bezier(.2, 2, .4, 1);
+  font: 900 56px/1 var(--ui-font); color: #fff; text-shadow: 0 0 18px #ff2bd6, 0 0 36px #7be5e0; animation: combo-pop 260ms cubic-bezier(.2, 2, .4, 1);
 }
 .fx-combo small { display: block; font-size: 12px; letter-spacing: 0.4em; text-transform: uppercase; opacity: 0.7; }
 .fx-combo.milestone { animation: combo-pop 260ms cubic-bezier(.2, 2, .4, 1), rainbow 600ms linear 2; }
@@ -63,9 +70,9 @@ main.theme-zen > * { grid-column: 1; }
 .theme-zen .board { grid-column: 2; grid-row: 1 / span 20; align-self: center; justify-self: center; margin: 40px 40px 110px; }
 .theme-zen header, .theme-zen .controls { flex-direction: column; align-items: flex-start; gap: 10px; }
 .theme-zen .corner { margin-left: 0; }
-.theme-zen h1 { font: 300 34px Georgia, serif; letter-spacing: 0.04em; }
+.theme-zen h1 { font: 400 40px var(--ui-font); letter-spacing: 0.04em; }
 .theme-zen .muted { color: #8a8273; }
-.theme-zen .stats { font: 300 18px/1.8 Georgia, serif; border-top: 1px solid #d8d0bf; padding-top: 12px; }
+.theme-zen .stats { font: 400 20px/1.7 var(--ui-font); border-top: 1px solid #d8d0bf; padding-top: 12px; }
 .theme-zen .btn { background: #2a2722; color: #f2ede2; border: 0; border-radius: 42%; box-shadow: 0 6px 14px #0003, inset 0 -4px 0 #0004; transition: transform 200ms cubic-bezier(.3, 1.6, .5, 1); }
 .theme-zen .btn.down { transform: translateY(3px) scale(0.95); box-shadow: 0 2px 4px #0003; }
 .theme-zen .btn.flash-perfect { background: #b8863b; }
@@ -84,13 +91,13 @@ main.theme-zen > * { grid-column: 1; }
 @keyframes ripple { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(3.2); opacity: 0; } }
 
 /* ───────────── Cockpit HUD ───────────── */
-main.theme-hud { --perfect: #6dffb0; --good: #ffe066; --line: #6dffb0; background: #020806; color: #6dffb0; font-family: ui-monospace, Consolas, monospace; align-items: center; }
+main.theme-hud { --perfect: #6dffb0; --good: #ffe066; --line: #6dffb0; background: #020806; color: #6dffb0; align-items: center; }
 main.theme-hud::after { /* CRT scanlines */
   content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 900;
   background: repeating-linear-gradient(#0000 0 2px, #00000040 2px 3px); /* static: no flicker */
 }
 .theme-hud header { align-self: stretch; border-bottom: 1px solid #6dffb033; padding-bottom: 8px; }
-.theme-hud h1 { font: 700 18px ui-monospace, monospace; letter-spacing: 0.3em; }
+.theme-hud h1 { font: 400 20px var(--ui-font); letter-spacing: 0.3em; }
 .theme-hud h1::before { content: '▲ '; }
 .theme-hud .controls { position: fixed; left: 16px; top: 72px; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 50; opacity: 0.25; transition: opacity 200ms; border-left: 2px solid #6dffb0; padding-left: 10px; }
 .theme-hud .controls:hover, .theme-hud .controls:focus-within { opacity: 1; }
@@ -104,7 +111,7 @@ main.theme-hud::after { /* CRT scanlines */
   content: ''; position: absolute; inset: -16px; border: 2px solid #ff4a6a; border-radius: 6px; pointer-events: none; animation: miss-frame 500ms ease-out forwards;
 }
 @keyframes miss-frame { from { opacity: 0.8; } to { opacity: 0; } }
-.fx-float { transform: translate(-50%, -50%); font: 700 13px ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.1em; white-space: nowrap; animation: float-up 500ms ease-out forwards; text-shadow: 0 0 8px currentColor; }
+.fx-float { transform: translate(-50%, -50%); font: 400 14px var(--ui-font); text-transform: uppercase; letter-spacing: 0.1em; white-space: nowrap; animation: float-up 500ms ease-out forwards; text-shadow: 0 0 8px currentColor; }
 .fx-float.perfect { color: #6dffb0; } .fx-float.good { color: #ffe066; } .fx-float.miss { color: #ff4a6a; }
 @keyframes float-up { from { margin-top: 0; transform: translate(-50%, -50%) scale(1.4); } to { margin-top: -60px; opacity: 0; transform: translate(-50%, -50%) scale(1); } }
 .fx-combo-bar { position: absolute; left: -48px; top: 0; bottom: 0; width: 14px; border: 1px solid #6dffb055; }
@@ -127,3 +134,65 @@ main.theme-hud::after { /* CRT scanlines */
 :is(.theme-zen, .theme-hud) .finished::before { content: none; }
 .theme-hud .results dt { opacity: 0.6; text-transform: uppercase; letter-spacing: 0.1em; }
 .theme-hud .results { border-top: 1px solid #6dffb033; padding-top: 6px; }
+
+/* ───────────── Controls: one set of rules, each theme only sets the --ui-* variables ───────────── */
+main {
+  --ui-bg: #252634; --ui-fg: #e8e8f0; --ui-accent: #7be5e0; --ui-border: #3a3b4d;
+  --ui-radius: 8px; --ui-thumb-radius: 50%; --ui-glow: none; --ui-font: system-ui, sans-serif; --ui-case: none;
+  font-family: var(--ui-font);
+}
+:is(header, .controls, .help) :is(button, select, input[type="number"]), input[type="file"]::file-selector-button {
+  font: inherit; font-size: 14px; text-transform: var(--ui-case); letter-spacing: inherit;
+  color: var(--ui-fg); background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: var(--ui-radius);
+  padding: 6px 14px; cursor: pointer; transition: border-color 150ms, box-shadow 150ms, transform 80ms;
+}
+:is(header, .controls, .help) :is(button, select, input[type="number"]):hover:not(:disabled), input[type="file"]::file-selector-button:hover {
+  border-color: var(--ui-accent); box-shadow: var(--ui-glow);
+}
+:is(header, .controls) button:active:not(:disabled) { transform: translateY(1px); }
+:is(header, .controls) button:disabled, .controls input:disabled { opacity: 0.4; cursor: default; }
+.controls button[aria-pressed="true"] { background: var(--ui-accent); color: var(--ui-bg); border-color: var(--ui-accent); }
+input[type="file"] { font: inherit; font-size: 13px; color: inherit; }
+input[type="file"]::file-selector-button { margin-right: 10px; }
+.controls input[type="number"] { width: 5em; cursor: text; }
+header .corner button.icon-btn { width: 34px; height: 34px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; line-height: 1; } /* must outweigh the shared :is(...) control rule above */
+:is(header, .controls, .help) :focus-visible, input[type="range"]:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+
+select {
+  appearance: none; padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ui-accent) 50%), linear-gradient(135deg, var(--ui-accent) 50%, transparent 50%);
+  background-position: right 15px center, right 10px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
+option { background: var(--ui-bg); color: var(--ui-fg); }
+
+input[type="range"] { appearance: none; background: transparent; width: 140px; height: 22px; cursor: pointer; vertical-align: middle; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: var(--ui-border); border-radius: 2px; }
+input[type="range"]::-moz-range-track { height: 4px; background: var(--ui-border); border-radius: 2px; }
+input[type="range"]::-moz-range-progress { height: 4px; background: var(--ui-accent); border-radius: 2px; }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 0; border-radius: var(--ui-thumb-radius); background: var(--ui-accent); box-shadow: var(--ui-glow); }
+input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: var(--ui-thumb-radius); background: var(--ui-accent); box-shadow: var(--ui-glow); }
+
+input[type="checkbox"] {
+  appearance: none; width: 18px; height: 18px; margin: 0 6px 0 0; vertical-align: -4px; cursor: pointer;
+  border: 1px solid var(--ui-border); border-radius: calc(var(--ui-radius) / 2); background: var(--ui-bg); transition: background 120ms, box-shadow 120ms;
+}
+input[type="checkbox"]:checked { background: var(--ui-accent); border-color: var(--ui-accent); box-shadow: inset 0 0 0 3px var(--ui-bg), var(--ui-glow); }
+
+/* theme values */
+main.theme-neon {
+  --ui-bg: #120a1f; --ui-fg: #fff; --ui-accent: #ff2bd6; --ui-border: #7be5e066; --ui-radius: 999px;
+  --ui-glow: 0 0 12px #ff2bd6aa; --ui-font: 'Orbitron', system-ui, sans-serif; --ui-case: uppercase; letter-spacing: 0.04em;
+}
+.theme-neon .controls label { font-size: 12px; text-transform: uppercase; }
+main.theme-zen {
+  --ui-bg: #f7f3ea; --ui-fg: #2a2722; --ui-accent: #2a2722; --ui-border: #c9bfa9; --ui-radius: 999px; --ui-thumb-radius: 42%;
+  --ui-glow: 0 3px 10px #2a272226; --ui-font: 'Cormorant Garamond', Georgia, serif;
+}
+.theme-zen .controls label { font-size: 18px; }
+.theme-zen :is(header, .controls) :is(button, select, input[type="number"]) { font-size: 17px; }
+main.theme-hud {
+  --ui-bg: #04140d; --ui-fg: #6dffb0; --ui-accent: #6dffb0; --ui-border: #6dffb055; --ui-radius: 0; --ui-thumb-radius: 0;
+  --ui-glow: 0 0 10px #6dffb088; --ui-font: 'Share Tech Mono', ui-monospace, monospace; --ui-case: uppercase;
+}
+.theme-hud :is(header, .controls) button { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.theme-hud header .corner button.icon-btn { clip-path: none; border-radius: 0; }

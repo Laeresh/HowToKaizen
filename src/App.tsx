@@ -17,7 +17,7 @@ function saveDisabled(p: RawProfile, keys: Set<string>) {
   try { localStorage.setItem(storageKey(p), JSON.stringify([...keys])) } catch { /* storage blocked: choice lasts this session only */ }
 }
 
-type Run = { ctx: AudioContext; out: GainNode; approach: number; window: number; notes: Note[]; combo: number; best: number; counts: Record<Judgement, number>; flash?: { lane: number; result: Judgement; text: string; until: number } }
+type Run = { ctx: AudioContext; out: GainNode; latency: number; pool: number[]; period: number; endless: boolean; resyncing?: boolean; approach: number; window: number; notes: Note[]; combo: number; best: number; counts: Record<Judgement, number>; flash?: { lane: number; result: Judgement; text: string; until: number } }
 
 // A setting kept in this browser's localStorage. A missing, corrupt or wrong-typed value falls back to the default.
 function useStored<T>(name: string, initial: T) {
@@ -39,6 +39,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [bpm, setBpm] = useStored('bpm', 70)
   const [length, setLength] = useStored('notes', 48)
+  const [endless, setEndless] = useStored('endless', false)
   const [windowMs, setWindowMs] = useStored('window', 130)
   const [U, setUnit] = useStored('size', 72) // px per grid unit
   const [showLabels, setShowLabels] = useStored('labels', true)
@@ -62,7 +63,7 @@ export default function App() {
   const dups = useMemo(() => duplicateCodes(active), [active])
   const r = run.current
   const now = r?.ctx.currentTime ?? 0
-  const done = r && r.notes.every(n => n.result)
+  const done = r && !r.endless && r.notes.every(n => n.result) // an endless run is only done after Stop
   const heat = done ? missesByLane(r.notes) : undefined // shown on the keypad once a run ends, until the next Start
   const maxMisses = Math.max(1, ...[...(heat?.values() ?? [])].map(h => h.misses))
 
@@ -74,19 +75,47 @@ export default function App() {
   }
 
   function stop() {
-    run.current?.ctx.close()
+    closeAudio(run.current?.ctx)
     run.current = null
-    tap.current?.ctx.close()
+    closeAudio(tap.current?.ctx)
     tap.current = null
     setTapsLeft(null)
   }
 
   // Tap tempo: the taps and the run share one AudioContext, so notes continue on the tapped beat grid.
   function startTapTempo() {
+    const r = run.current
+    if (r?.endless) {
+      // resync mid-run (the song changed): pause new notes, drop the ones not yet scored, and tap on the run's own clock
+      // shortcut: clicks already scheduled for dropped notes still play (up to ~2 s); keep the oscillators if that bothers anyone
+      r.resyncing = true
+      r.notes = r.notes.filter(n => n.result)
+      tap.current = { ctx: r.ctx, times: [] }
+      return setTapsLeft(TAPS)
+    }
     stop()
     setEditing(false)
     tap.current = { ctx: new AudioContext(), times: [] }
     setTapsLeft(TAPS)
+  }
+
+  function cancelTapTempo() {
+    if (!run.current?.resyncing) return stop()
+    tap.current = null
+    setTapsLeft(null)
+    resume()
+  }
+
+  // Continues a resyncing endless run on the given beat grid (default: the old one).
+  function resume(beat?: { period: number; phase: number }) {
+    const r = run.current!
+    r.resyncing = false
+    if (beat) {
+      r.period = beat.period
+      r.approach = Math.max(MIN_APPROACH, beat.period)
+      setBpm(Math.round(60 / beat.period))
+    }
+    addNote(r, nextBeat(beat ?? { period: r.period, phase: r.notes.at(-1)?.t ?? r.ctx.currentTime }, r.ctx.currentTime, r.approach))
   }
 
   function addTap() {
@@ -97,11 +126,11 @@ export default function App() {
     setTapsLeft(null)
     const beat = fitBeat(tp.times)
     const tapped = 60 / beat.period
-    if (!(tapped >= 20 && tapped <= 180)) {
-      tp.ctx.close()
-      return setError(`Tapped ${Math.round(tapped) || '?'} BPM, outside 20–180. Try again, tapping every other beat for fast songs.`)
-    }
-    start({ ctx: tp.ctx, ...beat })
+    const ok = tapped >= 20 && tapped <= 180
+    if (!ok) setError(`Tapped ${Math.round(tapped) || '?'} BPM, outside 20–180. Try again, tapping every other beat for fast songs.`)
+    if (run.current?.resyncing) return resume(ok ? beat : undefined) // a bad resync keeps the old tempo
+    if (ok) start({ ctx: tp.ctx, ...beat })
+    else closeAudio(tp.ctx)
   }
 
   function toggleSound() {
@@ -133,16 +162,22 @@ export default function App() {
     out.gain.value = muted ? 0 : 1
     out.connect(ctx.destination)
     const latency = ctx.outputLatency || ctx.baseLatency || 0 // speakers play this much after the clock: click early so it is heard on the beat
-    const notes: Note[] = []
-    for (let i = 0, prev = -1; i < length; i++) {
-      let pick = Math.floor(Math.random() * pool.length)
-      if (pool[pick] === prev && pool.length > 1) pick = (pick + 1) % pool.length
-      const lane = pool[pick]
-      notes.push({ lane, t: t0 + i * period })
-      prev = lane
-      beep(ctx, out, notes[i].t - latency, i % 4 === 0 ? 1320 : 880)
-    }
-    run.current = { ctx, out, approach, window: windowMs / 1000, notes, combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
+    const r: Run = { ctx, out, latency, pool, period, endless, approach, window: windowMs / 1000, notes: [], combo: 0, best: 0, counts: { perfect: 0, good: 0, miss: 0 } }
+    addNote(r, t0)
+    while (endless ? r.notes.at(-1)!.t < t0 + approach : r.notes.length < length) addNote(r)
+    run.current = r
+  }
+
+  // Ends the run now but keeps its results and heatmap on screen (Restart/Start throw them away).
+  function finish() {
+    const r = run.current
+    if (!r) return
+    r.notes = r.notes.filter(n => n.result)
+    r.endless = false
+    tap.current = null // a resync in progress ends with the run
+    setTapsLeft(null)
+    closeAudio(r.ctx)
+    setFrame(f => f + 1)
   }
 
   function judge(r: Run, note: Note, result: Judgement, now: number, text: string = result) {
@@ -159,16 +194,18 @@ export default function App() {
     let id = 0
     const tick = () => {
       const r = run.current
-      if (r) {
+      if (r && r.ctx.state !== 'closed') { // closed = stopped: its clock is frozen, finish() drew the last frame
         const t = r.ctx.currentTime
         for (const n of r.notes) if (!n.result && t > n.t + r.window) judge(r, n, 'miss', t)
+        // shortcut: endless runs keep every note for the heatmap; fine for hours of play, trim old notes if it ever lags
+        while (r.endless && !r.resyncing && r.notes.at(-1)!.t < t + r.approach + 1) addNote(r)
         if (t < (r.notes.at(-1)?.t ?? 0) + r.window + 0.6) setFrame(f => f + 1) // + time for the last flash to fade
       }
       id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
     // browsers won't let a page block Ctrl+W, so ask before the tab closes mid-run
-    const guard = (e: BeforeUnloadEvent) => { if (run.current?.notes.some(n => !n.result)) e.preventDefault() }
+    const guard = (e: BeforeUnloadEvent) => { const r = run.current; if (r && (r.endless || r.notes.some(n => !n.result))) e.preventDefault() }
     window.addEventListener('beforeunload', guard)
     return () => { cancelAnimationFrame(id); window.removeEventListener('beforeunload', guard) }
   }, [])
@@ -213,7 +250,7 @@ export default function App() {
         {profiles.length > 0 && <span className="muted">{profile?.name} · {active.length} of {lanes.length} buttons in play</span>}
         {error && <span className="error">{error}</span>}
         <span className="corner">
-          <button className="icon-btn" onClick={toggleSound} aria-pressed={!muted} aria-label={muted ? 'Sound off, click to turn on' : 'Sound on, click to turn off'} title={muted ? 'Sound off' : 'Sound on'}>{muted ? '🔇' : '🔊'}</button>
+          <button className="icon-btn" onClick={toggleSound} aria-pressed={!muted} aria-label={muted ? 'Sound off, click to turn on' : 'Sound on, click to turn off'} title={muted ? 'Sound off' : 'Sound on'}><SpeakerIcon muted={muted} /></button>
           <button className="icon-btn" onClick={() => help.current?.showModal()} aria-label="Help">?</button>
         </span>
       </header>
@@ -232,10 +269,11 @@ export default function App() {
         <ul>
           <li><b>Theme</b>: how the game looks. Every theme shows the same timing meter.</li>
           <li><b>BPM</b>: notes per minute.</li>
-          <li><b>Tap tempo</b>: playing along to music? Click it, then tap any button 8 times to the beat. The game measures the tempo and starts the run right on the beat of your music.</li>
+          <li><b>Tap tempo</b>: playing along to music? Click it, then tap any button 8 times to the beat. The game measures the tempo and starts the run right on the beat of your music. In an endless run the button says <b>Resync tempo</b>: use it when the song changes, and the run carries on at the new tempo.</li>
           <li><b>Hit window</b>: how far from the beat a press still counts. Perfect is always within 50 ms.</li>
           <li><b>Keypad size</b>: how big the keypad is drawn.</li>
-          <li><b>Notes</b>: how many notes a run has.</li>
+          <li><b>Notes</b>: how many notes a run has. <b>Endless</b> keeps going until you press <b>Stop</b>, handy for songs of any length.</li>
+          <li><b>Stop</b> ends the run and keeps your results and heatmap. <b>Restart</b> throws them away and starts over.</li>
           <li><b>Show key labels</b>: switch off to practise by feel. A label still shows while you hold its key.</li>
           <li><b>Edit buttons</b>: click buttons to take them out of play, for example to learn a few at a time.</li>
         </ul>
@@ -252,6 +290,7 @@ export default function App() {
           <li>Unofficial fan project, not affiliated with or endorsed by Azeron.</li>
           <li>Everything stays on your machine. Your profile is never uploaded; switched-off buttons and your settings are saved in this browser only.</li>
         </ul>
+        <p className="muted">HowToKaizen is MIT licensed. Third-party licenses: <a href="THIRD-PARTY-LICENSES.txt" target="_blank" rel="noreferrer">libraries</a> · <a href="FONT-LICENSES.txt" target="_blank" rel="noreferrer">fonts</a></p>
         <form method="dialog"><button>Close</button></form>
       </dialog>
 
@@ -268,22 +307,24 @@ export default function App() {
           {Object.entries(THEMES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select></label>
         <label>BPM <input type="range" min={20} max={180} value={bpm} onChange={e => setBpm(+e.target.value)} /> {bpm}</label>
-        <button onClick={tapsLeft === null ? startTapTempo : stop} disabled={!active.length} aria-pressed={tapsLeft !== null}>{tapsLeft === null ? 'Tap tempo' : 'Cancel tapping'}</button>
+        <button onClick={tapsLeft === null ? startTapTempo : cancelTapTempo} disabled={!active.length} aria-pressed={tapsLeft !== null}>{tapsLeft === null ? (r?.endless ? 'Resync tempo' : 'Tap tempo') : 'Cancel tapping'}</button>
         <label>Hit window <input type="range" min={50} max={400} step={10} value={windowMs} onChange={e => setWindowMs(+e.target.value)} /> ±{windowMs} ms</label>
         <label>Keypad size <input type="range" min={40} max={140} value={U} onChange={e => setUnit(+e.target.value)} /></label>
-        <label>Notes <input type="number" min={8} max={500} defaultValue={length}
+        <label>Notes <input type="number" min={8} max={500} defaultValue={length} disabled={endless}
           onBlur={e => { const n = Math.min(500, Math.max(8, Math.round(+e.target.value) || 8)); setLength(n); e.target.value = String(n) }} /></label>
+        <label><input type="checkbox" checked={endless} onChange={e => setEndless(e.target.checked)} /> Endless</label>
         <label><input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)} /> Show key labels</label>
         <button onClick={() => { stop(); setEditing(e => !e) }} disabled={!lanes.length} aria-pressed={editing}>{editing ? 'Done editing' : 'Edit buttons'}</button>
         <button onClick={() => start()} disabled={!active.length}>{r ? 'Restart' : 'Start'}</button>
+        {r && !done && <button onClick={finish}>Stop</button>}
       </div>
 
       <div className="stats">
         {editing ? 'Edit mode: click a button to switch it on or off. Switched-off buttons never get notes.'
-          : tapsLeft !== null ? `Tap any button to the beat of your music. ${tapsLeft} taps left, then the run starts on the beat.`
+          : tapsLeft !== null ? `Tap any button to the beat of your music. ${tapsLeft} taps left, then the notes start on the beat.`
           : r ? <>
               <dl className="results">
-                {([['Combo', r.combo], ['Best', r.best], ['Perfect', r.counts.perfect], ['Good', r.counts.good], ['Miss', r.counts.miss], ['Hit rate', `${hitRate}%`], ['Accuracy', `${accuracy}%`]] as const)
+                {([['Combo', r.combo], ['Max combo', r.best], ['Perfect', r.counts.perfect], ['Good', r.counts.good], ['Miss', r.counts.miss], ['Hit rate', `${hitRate}%`], ['Accuracy', `${accuracy}%`]] as const)
                   .map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
               </dl>
               {done && <span className="finished">finished!</span>}
@@ -320,6 +361,30 @@ export default function App() {
       </div>
     </main>
   )
+}
+
+// Appends the next note one beat after the last (or at t), on a lane that differs from the previous one, with its click.
+function addNote(r: Run, t = r.notes.at(-1)!.t + r.period) {
+  const prev = r.notes.at(-1)?.lane
+  let pick = Math.floor(Math.random() * r.pool.length)
+  if (r.pool[pick] === prev && r.pool.length > 1) pick = (pick + 1) % r.pool.length
+  r.notes.push({ lane: r.pool[pick], t })
+  beep(r.ctx, r.out, t - r.latency, (r.notes.length - 1) % 4 === 0 ? 1320 : 880)
+}
+
+// Drawn instead of an emoji: emoji glyphs sit off-centre and change with each theme's font.
+function SpeakerIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
+      {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" />}
+    </svg>
+  )
+}
+
+// close() on an already closed context rejects, so check first
+function closeAudio(ctx?: AudioContext) {
+  if (ctx && ctx.state !== 'closed') ctx.close()
 }
 
 function beep(ctx: AudioContext, out: AudioNode, at: number, freq: number) {

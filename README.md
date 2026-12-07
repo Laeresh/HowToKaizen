@@ -14,13 +14,13 @@ Online (coming soon): https://laeresh.github.io/HowToKaizen/
 
 After a run, a heatmap colours each button by its misses: green for none, through yellow, to red for the most-missed button, with misses / notes on each. A timing meter under the keypad shows whether your hits land early or late.
 
-Playing along to music? Press **Tap tempo** and tap any button 8 times to the beat: the run starts on your music's beat at the tapped tempo.
+Playing along to music? Press **Tap tempo** and tap any button 8 times to the beat: the run starts on your music's beat at the tapped tempo. Tick **Endless** for songs of any length and press **Stop** when the music ends; your results and heatmap stay on screen. When the next song starts, press **Resync tempo** and tap 8 times: the run carries on at the new tempo.
 
 The **?** button in the top right explains the ring colours, settings and scores.
 
 ## Privacy
 
-Everything runs in the browser. The profile file is read locally and never uploaded. Switched-off buttons (per profile) and the settings (theme, BPM, hit window, notes, keypad size, labels, sound) are saved in the browser's `localStorage`. There is no backend, analytics or cookies.
+Everything runs in the browser. The profile file is read locally and never uploaded. Switched-off buttons (per profile) and the settings (theme, BPM, hit window, notes, endless, keypad size, labels, sound) are saved in the browser's `localStorage`. There is no backend, analytics or cookies.
 
 ## Develop
 
@@ -62,3 +62,8 @@ Most of this code was written with an AI coding assistant ([Claude Code](https:/
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+Third-party notices ship with the site and are linked from the help window:
+
+- `THIRD-PARTY-LICENSES.txt`: the bundled JavaScript libraries (React, MIT). Vite writes it on every build (`build.license` in `vite.config.ts`).
+- `public/FONT-LICENSES.txt`: the theme fonts Orbitron, Cormorant Garamond and Share Tech Mono (SIL Open Font License 1.1), bundled via [Fontsource](https://fontsource.org) so no font is loaded from a third-party server. Update it if the fonts change.
