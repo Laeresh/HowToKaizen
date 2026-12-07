@@ -22,6 +22,18 @@ export function judgePress(notes: Note[], laneCodes: string[], code: string, t: 
   return null
 }
 
+// Per lane: how many notes it got and how many of those were missed (wrong-key misses count against the lane that was due).
+export function missesByLane(notes: Note[]) {
+  const stats = new Map<number, { notes: number; misses: number }>()
+  for (const n of notes) {
+    const s = stats.get(n.lane) ?? { notes: 0, misses: 0 }
+    s.notes++
+    if (n.result === 'miss') s.misses++
+    stats.set(n.lane, s)
+  }
+  return stats
+}
+
 // Ring hue glides cyan (far) → yellow (window opens) → green (beat), then back to yellow → red as it runs late.
 export function ringHue(dt: number, window: number, approach: number) {
   const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t))

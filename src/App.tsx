@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { duplicateCodes, lanesFor, parseProfileFile, type RawProfile } from './profile.ts'
-import { judgePress, ringHue, zoneOf, type Judgement, type Note } from './game.ts'
+import { judgePress, missesByLane, ringHue, zoneOf, type Judgement, type Note } from './game.ts'
 
 const MIN_APPROACH = 1.2 // seconds a ring is visible before its beat, at fast tempos
 
@@ -16,16 +16,30 @@ function saveDisabled(p: RawProfile, keys: Set<string>) {
 
 type Run = { ctx: AudioContext; out: GainNode; approach: number; window: number; notes: Note[]; combo: number; best: number; counts: Record<Judgement, number>; flash?: { lane: number; result: Judgement; text: string; until: number } }
 
+// A setting kept in this browser's localStorage. A missing, corrupt or wrong-typed value falls back to the default.
+function useStored<T>(name: string, initial: T) {
+  const key = `howtokaizen:${name}`
+  const [value, setValue] = useState<T>(() => {
+    try { const v = JSON.parse(localStorage.getItem(key) ?? 'null'); return typeof v === typeof initial ? v : initial }
+    catch { return initial }
+  })
+  const set = (v: T) => {
+    setValue(v)
+    try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* storage blocked: lasts this session only */ }
+  }
+  return [value, set] as const
+}
+
 export default function App() {
   const [profiles, setProfiles] = useState<RawProfile[]>([])
   const [profileIdx, setProfileIdx] = useState(0)
   const [error, setError] = useState('')
-  const [bpm, setBpm] = useState(70)
-  const [length, setLength] = useState(48)
-  const [windowMs, setWindowMs] = useState(130)
-  const [U, setUnit] = useState(() => { try { return Number(localStorage.getItem('howtokaizen:size')) || 72 } catch { return 72 } }) // px per grid unit
-  const [showLabels, setShowLabels] = useState(true)
-  const [muted, setMuted] = useState(() => { try { return localStorage.getItem('howtokaizen:muted') === '1' } catch { return false } })
+  const [bpm, setBpm] = useStored('bpm', 70)
+  const [length, setLength] = useStored('notes', 48)
+  const [windowMs, setWindowMs] = useStored('window', 130)
+  const [U, setUnit] = useStored('size', 72) // px per grid unit
+  const [showLabels, setShowLabels] = useStored('labels', true)
+  const [muted, setMuted] = useStored('muted', false)
   const [pressed, setPressed] = useState<Set<string>>(new Set())
   const [disabled, setDisabled] = useState<Set<string>>(new Set()) // lane keys switched off in edit mode
   const [editing, setEditing] = useState(false)
@@ -41,6 +55,8 @@ export default function App() {
   const r = run.current
   const now = r?.ctx.currentTime ?? 0
   const done = r && r.notes.every(n => n.result)
+  const heat = done ? missesByLane(r.notes) : undefined // shown on the keypad once a run ends, until the next Start
+  const maxMisses = Math.max(1, ...[...(heat?.values() ?? [])].map(h => h.misses))
 
   async function loadFile(file: File) {
     try {
@@ -58,7 +74,6 @@ export default function App() {
     const next = !muted
     setMuted(next)
     if (run.current) run.current.out.gain.value = next ? 0 : 1 // takes effect mid-run
-    try { localStorage.setItem('howtokaizen:muted', next ? '1' : '0') } catch { /* storage blocked: choice lasts this session */ }
   }
 
   function toggleLane(key: string) {
@@ -188,7 +203,7 @@ export default function App() {
           <li>The browser only sees keys, not buttons. If two buttons send the same key, a warning shows: rebind one or switch it off.</li>
           <li>Mouse, macro and layer bindings are not used.</li>
           <li>Unofficial fan project, not affiliated with or endorsed by Azeron.</li>
-          <li>Everything stays on your machine. Your profile is never uploaded; switched-off buttons, keypad size and sound on/off are saved in this browser only.</li>
+          <li>Everything stays on your machine. Your profile is never uploaded; switched-off buttons and your settings are saved in this browser only.</li>
         </ul>
         <form method="dialog"><button>Close</button></form>
       </dialog>
@@ -204,8 +219,9 @@ export default function App() {
       <div className="controls">
         <label>BPM <input type="range" min={20} max={180} value={bpm} onChange={e => setBpm(+e.target.value)} /> {bpm}</label>
         <label>Hit window <input type="range" min={50} max={400} step={10} value={windowMs} onChange={e => setWindowMs(+e.target.value)} /> ±{windowMs} ms</label>
-        <label>Keypad size <input type="range" min={40} max={140} value={U} onChange={e => { setUnit(+e.target.value); try { localStorage.setItem('howtokaizen:size', e.target.value) } catch { /* storage blocked: size lasts this session */ } }} /></label>
-        <label>Notes <input type="number" min={8} max={500} value={length} onChange={e => setLength(Math.min(500, Math.max(8, +e.target.value || 8)))} /></label>
+        <label>Keypad size <input type="range" min={40} max={140} value={U} onChange={e => setUnit(+e.target.value)} /></label>
+        <label>Notes <input type="number" min={8} max={500} defaultValue={length}
+          onBlur={e => { const n = Math.min(500, Math.max(8, Math.round(+e.target.value) || 8)); setLength(n); e.target.value = String(n) }} /></label>
         <label><input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)} /> Show key labels</label>
         <button onClick={() => { stop(); setEditing(e => !e) }} disabled={!lanes.length} aria-pressed={editing}>{editing ? 'Done editing' : 'Edit buttons'}</button>
         <button onClick={start} disabled={!active.length}>{r ? 'Restart' : 'Start'}</button>
@@ -213,7 +229,7 @@ export default function App() {
 
       <div className="stats">
         {editing ? 'Edit mode: click a button to switch it on or off. Switched-off buttons never get notes.'
-          : r ? <>Combo {r.combo} · Best {r.best} · Perfect {r.counts.perfect} · Good {r.counts.good} · Miss {r.counts.miss} · Hit rate {hitRate}% · Accuracy {accuracy}%{done && ' — finished!'}</>
+          : r ? <>Combo {r.combo} · Best {r.best} · Perfect {r.counts.perfect} · Good {r.counts.good} · Miss {r.counts.miss} · Hit rate {hitRate}% · Accuracy {accuracy}%{done && ' — finished! Green: no misses, red: the most-missed button. The number is misses / notes.'}</>
           : lanes.length ? 'Press Start, then hit each button as its ring closes in. Click sounds mark the beat.' : ''}
       </div>
 
@@ -222,12 +238,14 @@ export default function App() {
           const flash = r?.flash && r.flash.lane === i && now < r.flash.until ? r.flash : undefined
           const off = disabled.has(l.key)
           const cls = `btn ${off ? 'off' : ''} ${!off && dups.has(l.code) ? 'dup' : ''} ${!off && pressed.has(l.code) ? 'down' : ''} ${flash ? `flash-${flash.result}` : ''}`
-          const style = { left: l.x * U, top: l.y * U, width: l.size * U - 6, height: l.size * U - 6 }
+          const h = heat?.get(i)
+          const heatBg = h && `hsl(${120 * (1 - h.misses / maxMisses)} 65% 32%)` // green (no misses) → yellow → red (most-missed button)
+          const style = { left: l.x * U, top: l.y * U, width: l.size * U - 6, height: l.size * U - 6, ...(heatBg && { background: heatBg }) }
           return editing
             ? <button key={l.key} className={cls} style={style} onClick={() => toggleLane(l.key)} aria-pressed={!off} title={off ? 'Off: click to switch on' : 'On: click to switch off'}>{l.label}</button>
             : <div key={l.key} className={cls} style={style}>
                 {(showLabels || pressed.has(l.code)) && l.label}
-                {flash && <span className="flash-text">{flash.text}</span>}
+                {flash ? <span className="flash-text">{flash.text}</span> : h && <span className="flash-text">{h.misses}/{h.notes}</span>}
               </div>
         })}
         {r?.notes.filter(n => !n.result && n.t - now < r.approach && n.t - now > -r.window).map(n => {

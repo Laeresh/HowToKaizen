@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { judgePress, ringHue, type Note } from './game.ts'
+import { judgePress, missesByLane, ringHue, type Note } from './game.ts'
 
 const codes = ['KeyA', 'KeyB']
 const W = 0.13
@@ -23,6 +23,13 @@ test('judgePress: wrong key misses the due note, presses outside every window ar
 
 test('judgePress picks the matching note when two windows overlap', () => {
   assert.deepEqual(press([{ lane: 0, t: 10 }, { lane: 1, t: 10.1 }], 'KeyB', 10.05), { lane: 1, result: 'perfect', text: 'perfect' })
+})
+
+test('missesByLane counts notes and misses per lane', () => {
+  const stats = missesByLane([{ lane: 0, t: 1, result: 'miss' }, { lane: 0, t: 2, result: 'good' }, { lane: 1, t: 3, result: 'perfect' }])
+  assert.deepEqual(stats.get(0), { notes: 2, misses: 1 })
+  assert.deepEqual(stats.get(1), { notes: 1, misses: 0 })
+  assert.equal(stats.get(2), undefined)
 })
 
 test('ringHue: cyan far out, yellow at the window edge, green on the beat, red at the end', () => {

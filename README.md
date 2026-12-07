@@ -6,7 +6,7 @@ Unofficial fan project, not affiliated with or endorsed by Azeron.
 
 ## Play
 
-Online: https://laeresh.github.io/HowToKaizen/
+Online (coming soon): https://laeresh.github.io/HowToKaizen/
 
 1. In the Azeron software, export your profile and unzip the export.
 2. Open the game and load the `.json` file with **Profile file**.
@@ -16,7 +16,7 @@ The **?** button in the top right explains the ring colours, settings and scores
 
 ## Privacy
 
-Everything runs in the browser. The profile file is read locally and never uploaded. Switched-off buttons (per profile), the keypad size and sound on/off are saved in the browser's `localStorage`. There is no backend, analytics or cookies.
+Everything runs in the browser. The profile file is read locally and never uploaded. Switched-off buttons (per profile) and the settings (BPM, hit window, notes, keypad size, labels, sound) are saved in the browser's `localStorage`. There is no backend, analytics or cookies.
 
 ## Develop
 
@@ -29,7 +29,7 @@ npm test         # profile parsing and scoring tests
 npm run build    # static site in dist/
 ```
 
-`dist/` can be served by any static host. Every push to `main` is tested, built and published to GitHub Pages by `.github/workflows/deploy.yml`.
+`dist/` can be served by any static host. Every push to `main` is tested, built and published to GitHub Pages by `.github/workflows/deploy.yml` (currently switched off on GitHub; turn it back on with `gh workflow enable deploy.yml`).
 
 The tests use two exported profiles in `fixtures/`: `fps.json` (a partly bound FPS layout) and `all-buttons.json` (every button bound to its own key).
 
