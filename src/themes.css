@@ -5,7 +5,7 @@
 @import '@fontsource/cormorant-garamond/600.css';
 @import '@fontsource/share-tech-mono/400.css';
 
-/* Themes, selected by main.theme-<key> (classic has no rules: it is index.css). Shared effect layers come first. */
+/* Themes, selected by main.theme-<key> (index.css holds the base styles they build on). Shared effect layers come first. */
 
 .fx-burst, .fx-ripple, .fx-float { position: absolute; pointer-events: none; z-index: 5; }
 

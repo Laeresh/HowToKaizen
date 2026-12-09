@@ -44,10 +44,10 @@ export default function App() {
   const [U, setUnit] = useStored('size', 72) // px per grid unit
   const [showLabels, setShowLabels] = useStored('labels', true)
   const [muted, setMuted] = useStored('muted', false)
-  const [storedTheme, setTheme] = useStored<string>('theme', 'classic')
+  const [storedTheme, setTheme] = useStored<string>('theme', 'neon')
   const [storedRoll, setRoll] = useStored<string>('roll', 'standard')
   const roll: Roll = storedRoll in ROLLS ? (storedRoll as Roll) : 'standard'
-  const theme = (storedTheme in THEMES ? storedTheme : 'classic') as Theme
+  const theme = (storedTheme in THEMES ? storedTheme : 'neon') as Theme
   const [pressed, setPressed] = useState<Set<string>>(new Set())
   const [disabled, setDisabled] = useState<Set<string>>(new Set()) // lane keys switched off in edit mode
   const [editing, setEditing] = useState(false)

@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { PERFECT, type Judgement, type Note } from './game.ts'
 import type { Lane } from './profile.ts'
 
-export const THEMES = { classic: 'Classic', neon: 'Neon arcade', zen: 'Zen garden', hud: 'Cockpit HUD' }
+export const THEMES = { neon: 'Neon arcade', zen: 'Zen garden', hud: 'Cockpit HUD' }
 export type Theme = keyof typeof THEMES
 
 type Flash = { lane: number; result: Judgement; text: string; until: number }
