@@ -260,11 +260,11 @@ export default function App() {
         {error && <span className="error">{error}</span>}
         <span className="corner">
           <button className="icon-btn" onClick={toggleSound} aria-pressed={!muted} aria-label={muted ? 'Sound off, click to turn on' : 'Sound on, click to turn off'} title={muted ? 'Sound off' : 'Sound on'}><SpeakerIcon muted={muted} /></button>
-          <button className="icon-btn" onClick={() => help.current?.showModal()} aria-label="Help">?</button>
+          <button className="icon-btn" onClick={() => { const d = help.current; d?.showModal(); d?.focus(); d?.scrollTo(0, 0) }} aria-label="Help">?</button>
         </span>
       </header>
 
-      <dialog ref={help} className="help" onClick={e => e.target === help.current && help.current.close()}>
+      <dialog ref={help} className="help" tabIndex={-1} onClick={e => e.target === help.current && help.current.close()}>
         <h2>How to play</h2>
         <ol>
           <li>Open the Azeron software, export your profile and unzip it.</li>
