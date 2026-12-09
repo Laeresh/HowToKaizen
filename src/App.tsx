@@ -218,7 +218,8 @@ export default function App() {
   useEffect(() => {
     const codes = new Set(active.map(l => l.code))
     const down = (e: KeyboardEvent) => {
-      if (!codes.has(e.code)) return
+      const typing = e.target instanceof HTMLInputElement && ['text', 'number'].includes(e.target.type)
+      if (!codes.has(e.code) || typing || help.current?.open) return // text boxes and the help window keep their keys
       e.preventDefault() // Space/Ctrl/Esc etc. must not scroll or trigger browser actions
       setPressed(p => new Set(p).add(e.code))
       const r = run.current
@@ -246,7 +247,7 @@ export default function App() {
     <main className={`theme-${theme}`}>
       <header>
         <h1>HowToKaizen</h1>
-        <label>Profile file <input type="file" accept=".json,.txt,application/json,text/plain" onChange={async e => { const f = e.target.files?.[0]; if (f) loadProfile(await f.text()) }} /></label>
+        <label>Profile file <input type="file" accept=".json,.txt,application/json,text/plain" onChange={async e => { const f = e.target.files?.[0]; if (f) loadProfile(await f.text()); e.target.value = '' }} /></label>
         <form className="code-form" onSubmit={e => { e.preventDefault(); const input = e.currentTarget.elements.namedItem('code') as HTMLInputElement; if (loadProfile(input.value)) input.value = '' }}>
           <input name="code" placeholder="…or paste a profile code" aria-label="Profile code" autoComplete="off" spellCheck={false} />
           <button>Load code</button>

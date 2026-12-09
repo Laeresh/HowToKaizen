@@ -27,6 +27,7 @@ test('duplicateCodes finds keys bound to more than one button', () => {
 
 test('rejects non-profile JSON, broken inputs and other devices', () => {
   assert.throws(() => parseProfileFile('{"foo":1}'))
+  assert.throws(() => parseProfileFile('{"profiles":[]}'))
   assert.throws(() => parseProfileFile('{"profiles":[{"name":"x","metaData":{"device":9},"inputs":[null]}]}'))
   assert.throws(() => parseProfileFile('{"profiles":[{"name":"Cyborg","metaData":{"device":3},"inputs":[]}]}'), /another Azeron device/)
 })

@@ -77,7 +77,7 @@ export function parseProfileText(text: string): RawProfile[] {
 
 export function parseProfileFile(text: string): RawProfile[] {
   const data = JSON.parse(text) as ProfileFile
-  if (!Array.isArray(data?.profiles) || !data.profiles.every(p => Array.isArray(p?.inputs) && p.inputs.every(i => i && typeof i === 'object')))
+  if (!Array.isArray(data?.profiles) || !data.profiles.length || !data.profiles.every(p => Array.isArray(p?.inputs) && p.inputs.every(i => i && typeof i === 'object')))
     throw new Error('Not an Azeron profile export (expected { profiles: [{ inputs: [...] }] })')
   const other = data.profiles.find(p => p.metaData?.device !== KEYZEN_DEVICE)
   if (other) throw new Error(`"${other.name}" is for another Azeron device (device ${other.metaData?.device ?? 'unknown'}); only the Keyzen is supported.`)

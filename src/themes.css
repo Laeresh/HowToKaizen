@@ -184,7 +184,7 @@ main.theme-neon {
   --ui-glow: 0 0 12px #ff2bd6aa; --ui-font: 'Orbitron', system-ui, sans-serif; --ui-case: uppercase; letter-spacing: 0.04em;
 }
 .theme-neon .controls label { font-size: 12px; text-transform: uppercase; }
-main.theme-zen {
+main.theme-zen { color-scheme: light; /* native scrollbars and number arrows match the cream page */
   --ui-bg: #f7f3ea; --ui-fg: #2a2722; --ui-accent: #2a2722; --ui-border: #c9bfa9; --ui-radius: 999px; --ui-thumb-radius: 42%;
   --ui-glow: 0 3px 10px #2a272226; --ui-font: 'Cormorant Garamond', Georgia, serif;
 }
