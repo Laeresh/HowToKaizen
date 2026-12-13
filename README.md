@@ -69,4 +69,4 @@ MIT, see [LICENSE](LICENSE).
 Third-party notices ship with the site and are linked from the help window:
 
 - `THIRD-PARTY-LICENSES.txt`: the bundled JavaScript libraries (React, MIT). Vite writes it on every build (`build.license` in `vite.config.ts`).
-- `public/FONT-LICENSES.txt`: the theme fonts Orbitron, Cormorant Garamond and Share Tech Mono (SIL Open Font License 1.1), bundled via [Fontsource](https://fontsource.org) so no font is loaded from a third-party server. Update it if the fonts change.
+- `public/FONT-LICENSES.txt`: the theme fonts Orbitron, Cormorant Garamond, Share Tech Mono and Antonio (SIL Open Font License 1.1), bundled via [Fontsource](https://fontsource.org) so no font is loaded from a third-party server. Update it if the fonts change.

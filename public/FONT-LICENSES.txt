@@ -9,7 +9,10 @@ Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormoran
 Share Tech Mono
 Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (www.carrois.com post@carrois.com), with Reserved Font Name 'Share'
 
-All three are licensed under the SIL Open Font License, Version 1.1:
+Antonio
+Copyright 2013 The Antonio Project Authors (https://github.com/googlefonts/antonioFont)
+
+All four are licensed under the SIL Open Font License, Version 1.1:
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

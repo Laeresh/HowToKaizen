@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { PERFECT, type Judgement, type Note } from './game.ts'
 import type { Lane } from './profile.ts'
 
-export const THEMES = { neon: 'Neon arcade', zen: 'Zen garden', hud: 'Cockpit HUD' }
+export const THEMES = { neon: 'Neon arcade', zen: 'Zen garden', hud: 'Cockpit HUD', lcars: 'LCARS' }
 export type Theme = keyof typeof THEMES
 
 type Flash = { lane: number; result: Judgement; text: string; until: number }
@@ -25,7 +25,7 @@ export function Effects({ theme, lanes, U, now, flash, combo, notes, window, wid
         </div>
       )}
       {theme === 'zen' && live && <div key={live.until} className={`fx-ripple ${live.result}`} style={at(live.lane)}><i /><i /><i /></div>}
-      {theme === 'hud' && <div className="fx-combo-bar" style={{ '--fill': Math.min(combo, 50) / 50 } as CSSProperties}><span>{combo}</span></div>}
+      {(theme === 'hud' || theme === 'lcars') && <div className="fx-combo-bar" style={{ '--fill': Math.min(combo, 50) / 50 } as CSSProperties}><span>{combo}</span></div>}
       {theme === 'hud' && live && <div key={live.until} className={`fx-float ${live.result}`} style={at(live.lane)}>{live.text}</div>}
       <TimingMeter notes={notes} window={window} width={width} />
     </>
