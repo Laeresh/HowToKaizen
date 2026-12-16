@@ -29,7 +29,7 @@ test('rejects non-profile JSON, broken inputs and other devices', () => {
   assert.throws(() => parseProfileFile('{"foo":1}'))
   assert.throws(() => parseProfileFile('{"profiles":[]}'))
   assert.throws(() => parseProfileFile('{"profiles":[{"name":"x","metaData":{"device":9},"inputs":[null]}]}'))
-  assert.throws(() => parseProfileFile('{"profiles":[{"name":"Cyborg","metaData":{"device":3},"inputs":[]}]}'), /another Azeron device/)
+  assert.throws(() => parseProfileFile('{"profiles":[{"name":"Classic","metaData":{"device":3},"inputs":[]}]}'), /another Azeron device/)
 })
 
 test('all-buttons profile puts every key where the Azeron software shows it', () => {
@@ -54,6 +54,30 @@ test('a pasted Azeron profile code loads the same bindings as the file export', 
   const fromFile = parseProfileFile(readFileSync(join(profiles, 'all-buttons.json'), 'utf8'))
   assert.deepEqual(lanesFor(fromCode[0]), lanesFor(fromFile[0]))
   assert.equal(fromCode[0].name, 'Copy of Profile #1')
+})
+
+test('Cyborg FPS profile puts every key where the Azeron software shows it', () => {
+  const [p] = parseProfileFile(readFileSync(join(profiles, 'cyborg-fps.json'), 'utf8'))
+  const lanes = lanesFor(p)
+  const rows = [1, 2, 3, 4, 5].map(y => lanes.filter(l => l.size === 1 && l.y === y).sort((a, b) => a.x - b.x).map(l => `${l.x}${l.label}`).join(' '))
+  assert.deepEqual(rows, ['1K 2Z 3X 4C 7Esc', '1Y 2U 3G 4Q', '01 12 23 34 45 56', '1R 2Shift 3Space 4Ctrl', '1B 2M 3F 4E'])
+  assert.equal(lanes.length, 27) // 23 keys + WASD joystick
+  // an Xbox profile's joystick is a gamepad stick: no WASD targets
+  assert.equal(lanesFor({ ...p, systemTags: ['XBOX'] }).length, 23)
+})
+
+test('a bare Cyborg text code (no device id) loads with every button placed', () => {
+  const [p] = parseProfileText(readFileSync(join(profiles, 'cyborg.code.txt'), 'utf8'))
+  const lanes = lanesFor(p)
+  assert.equal(p.name, 'Profile #4')
+  assert.equal(lanes.length, 34) // 30 buttons + WASD
+  assert.equal(new Set(lanes.map(l => `${l.x},${l.y}`)).size, 34, 'two buttons share a slot')
+  assert.ok(lanes.every(l => l.y < 7), 'no key fell into the unknown-slot row')
+  const at = Object.fromEntries(lanes.map(l => [l.key, [l.x, l.y]]))
+  assert.deepEqual(at['41'], [8, 3]) // Alt in the MOBA screenshot; the Keyzen has 20 and 41 the other way round
+  assert.deepEqual(at['20'], [8, 4]) // Ctrl
+  // a bare profile with any other set of inputs could be any device
+  assert.throws(() => parseProfileFile(JSON.stringify({ ...p, metaData: undefined, inputs: p.inputs.slice(1) })), /another Azeron device/)
 })
 
 test('profile codes: garbage and oversized codes are rejected', () => {

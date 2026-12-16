@@ -297,7 +297,8 @@ export default function App() {
         <h3>Good to know</h3>
         <ul>
           <li>The browser only sees keys, not buttons. If two buttons send the same key, a warning shows: rebind one or switch it off.</li>
-          <li>Mouse, macro and layer bindings are not used.</li>
+          <li>Works with the Azeron Keyzen and Cyborg.</li>
+          <li>Mouse, macro, layer and Xbox joystick bindings are not used.</li>
           <li>Unofficial fan project, not affiliated with or endorsed by Azeron.</li>
           <li>Everything stays on your machine. Your profile is never uploaded; switched-off buttons and your settings are saved in this browser only.</li>
         </ul>
